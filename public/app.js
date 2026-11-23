@@ -12,10 +12,13 @@ const input = document.querySelector("#message");
 const sendButton = form.querySelector("button");
 const resetButton = document.querySelector("#reset-button");
 const languageSelect = document.querySelector("#language-select");
+const dictationButton = document.querySelector("#dictation-button");
 
 let currentRequest = {};
 let busy = false;
 let locale = "fr";
+let recognition = null;
+let isDictating = false;
 
 document.querySelector("#chat-heading").textContent = texts.chatHeading;
 document.querySelector("#results-heading").textContent = texts.resultsHeading;
@@ -79,9 +82,74 @@ function hideQuickReplies() {
   quickReplies.innerHTML = "";
 }
 
+function stopDictation() {
+  if (!recognition) return;
+  try {
+    recognition.stop();
+  } catch {
+    // Le navigateur peut déjà avoir fermé la reconnaissance.
+  }
+  recognition = null;
+  isDictating = false;
+  dictationButton.setAttribute("aria-pressed", "false");
+  dictationButton.setAttribute("aria-label", "Commencer la dictée vocale");
+}
+
+function startDictation() {
+  const SpeechRecognition =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    addMessage("La dictée vocale n’est pas prise en charge par ce navigateur.", "bot");
+    return;
+  }
+
+  const localeByLanguage = {
+    fr: "fr-FR",
+    en: "en-US",
+    es: "es-ES",
+    it: "it-IT",
+    pt: "pt-PT",
+  };
+
+  recognition = new SpeechRecognition();
+  recognition.lang = localeByLanguage[languageSelect.value] || "fr-FR";
+  recognition.interimResults = true;
+  recognition.continuous = true;
+
+  const initialText = input.value.trim();
+  let transcript = "";
+
+  recognition.onresult = (event) => {
+    transcript = "";
+    for (let index = event.resultIndex; index < event.results.length; index += 1) {
+      transcript += event.results[index][0].transcript;
+    }
+    input.value = initialText
+      ? `${initialText}${initialText.endsWith(" ") ? "" : " "}${transcript}`
+      : transcript;
+  };
+
+  recognition.onerror = () => {
+    stopDictation();
+  };
+
+  recognition.onend = () => {
+    isDictating = false;
+    dictationButton.setAttribute("aria-pressed", "false");
+    dictationButton.setAttribute("aria-label", "Commencer la dictée vocale");
+  };
+
+  recognition.start();
+  isDictating = true;
+  dictationButton.setAttribute("aria-pressed", "true");
+  dictationButton.setAttribute("aria-label", "Arrêter la dictée vocale");
+  input.focus();
+}
+
 function resetInterface() {
   currentRequest = {};
   locale = languageSelect.value;
+  stopDictation();
   messages.innerHTML = "";
   addMessage(texts.initialMessage, "bot");
   emergencyBanner.hidden = true;
@@ -264,6 +332,11 @@ quickReplies.addEventListener("click", (event) => {
 });
 
 resetButton.addEventListener("click", resetAll);
+
+dictationButton.addEventListener("click", () => {
+  if (isDictating) stopDictation();
+  else startDictation();
+});
 
 languageSelect.addEventListener("change", () => {
   locale = languageSelect.value;

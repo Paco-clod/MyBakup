@@ -38,6 +38,11 @@ frappe. Les exemples sont traduits vers les codes internes, par exemple
 « je parle francais » vers `fr`, « pour mon enfant » ou « bébé » vers `pediatrics`,
 et « dans les 5 heu » vers une réponse sous 5 heures.
 
+L'interface propose aussi une dictée vocale Web Speech API. Le navigateur utilise
+le code linguistique synchronisé avec le sélecteur (`fr-FR`, `en-US`, `es-ES`,
+`it-IT`, `pt-PT`) et écrit directement dans le formulaire. Cette assistance reste
+locale côté navigateur pour la capture micro, gratuite et sans appel API applicatif.
+
 ### Informations manquantes
 
 Le service ajoute uniquement les questions utiles encore absentes : ville et délai.
@@ -168,6 +173,11 @@ Le front reste en HTML, CSS et JavaScript modulaires sans framework lourd. Le se
 statique est léger. Les scripts `scripts/check_contrast.py` vérifient les contrastes
 RGAA/WCAG et `scripts/extract_palette.py` documente l'identité visuelle. Le coût
 infrastructure est limité à un processus FastAPI, sans GPU dédié ni cluster.
+
+La dictée vocale utilise uniquement la Web Speech API du navigateur et sa
+reconnaissance locale prise en charge par celui-ci ; aucune connexion spécifique
+n'est facturée par MyBakup et aucun flux audio n'est envoyé à l'API FastAPI. Le budget
+fonctionnel supplémentaire reste donc à 0 €.
 
 ### MLOps, confidentialité et résilience
 

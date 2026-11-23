@@ -81,10 +81,24 @@
                 id="message"
                 name="message"
                 rows="3"
-                placeholder="Ex : Je suis à Lisbonne pour mon enfant de 4 ans qui a de la fièvre, on parle français, disponible dans les 5 heures..."
+                placeholder="Exemple : Je suis à Lisbonne avec mon fils de 4 ans, il a de la fièvre depuis hier, on parle français..."
                 required
               ></textarea>
-              <button class="send-button" type="submit" aria-label="Envoyer votre message">➜</button>
+              <div class="chat-actions">
+                <button
+                  id="dictation-button"
+                  class="dictation-button"
+                  type="button"
+                  aria-pressed="false"
+                  aria-label="Commencer la dictée vocale"
+                >
+                  <span aria-hidden="true">🎙️</span>
+                  <span>Dictée vocale</span>
+                </button>
+                <button class="send-button" type="submit" aria-label="Envoyer votre message">
+                  Envoyer <span aria-hidden="true">→</span>
+                </button>
+              </div>
             </form>
           </section>
 
