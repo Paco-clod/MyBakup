@@ -1,0 +1,47 @@
+# Signaux explicites à valider avec MyBakup ; aucune détection implicite n'est un diagnostic.
+FR:
+  - urgence
+  - accident
+  - douleur thoracique
+  - ne respire plus
+  - difficulté à respirer
+  - perte de connaissance
+  - inconscient
+  - hémorragie
+  - saignement abondant
+EN:
+  - emergency
+  - accident
+  - chest pain
+  - cannot breathe
+  - difficulty breathing
+  - loss of consciousness
+  - unconscious
+  - severe bleeding
+ES:
+  - emergencia
+  - urgencia
+  - accidente
+  - dolor de pecho
+  - no puede respirar
+  - pérdida de conocimiento
+  - inconsciente
+  - hemorragia
+IT:
+  - emergenza
+  - urgenza
+  - incidente
+  - dolore al petto
+  - non respira
+  - perdita di coscienza
+  - incosciente
+  - emorragia
+PT:
+  - emergência
+  - urgencia
+  - acidente
+  - dor no peito
+  - não consegue respirar
+  - perda de consciência
+  - inconsciente
+  - hemorragia

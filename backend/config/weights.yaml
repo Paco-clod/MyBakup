@@ -1,0 +1,6 @@
+# Hypothèses de pondération à valider avec MyBakup ; total maximal = 100.
+language: 30
+specialty: 25
+availability: 20
+distance: 15
+experience: 10

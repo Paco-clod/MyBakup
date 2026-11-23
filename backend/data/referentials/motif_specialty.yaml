@@ -1,0 +1,9 @@
+# Hypothèse métier à valider avec MyBakup : chaque motif propose une spécialité initiale.
+"Fièvre":
+  - Pédiatre
+  - Médecin généraliste
+"Mal à la gorge":
+  - ORL
+  - Médecin généraliste
+"Douleur":
+  - Médecin généraliste

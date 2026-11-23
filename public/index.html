@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#FFFFFF">
+  <title>MyBakup — Trouver un médecin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <nav class="main-nav" aria-label="Navigation principale">
+      <a class="brand" href="/" aria-label="MyBakup, accueil">
+        <img src="/assets/mybakup_logo.png" alt="MyBakup" height="36" width="172">
+      </a>
+
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links">
+        <span class="sr-only">Ouvrir le menu</span>
+        <span aria-hidden="true">☰</span>
+      </button>
+
+      <div class="nav-links" id="nav-links">
+        <a class="nav-link active" href="/">Accueil</a>
+        <a class="nav-link" href="#mission">Notre mission</a>
+        <a class="nav-link" href="#how-it-works">Comment ça marche</a>
+        <a class="nav-link" href="#blog">Blog</a>
+        <a class="nav-link" href="#contact">Contact</a>
+      </div>
+
+      <div class="nav-actions">
+        <label class="language-picker">
+          <span aria-hidden="true">🌐</span>
+          <span class="sr-only">Choisir la langue</span>
+          <select id="language-select" aria-label="Langue">
+            <option value="fr">Français</option>
+            <option value="en">English</option>
+            <option value="es">Español</option>
+            <option value="it">Italiano</option>
+            <option value="pt">Português</option>
+          </select>
+        </label>
+        <a class="button button-outline" href="#praticien">Vous êtes praticien ?</a>
+        <button class="button button-primary" type="button">Se connecter</button>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <h1 id="hero-title">Un <span>médecin disponible en 2H</span><br>pendant vos déplacements</h1>
+          <p class="hero-subtitle">Accédez à des services de soins locaux, pensés pour les voyageurs.</p>
+
+          <div class="hero-benefits" aria-label="Avantages">
+            <span>✓ Je prépare mon voyage</span>
+            <span>✓ Je trouve un praticien qui parle ma langue à l’étranger</span>
+            <span>✓ J’accède à une téléconsultation avec un médecin local</span>
+            <span>✓ Je consulte rapidement</span>
+          </div>
+        </div>
+
+        <div class="hero-visual" aria-hidden="true">
+          <div class="visual-backdrop"></div>
+          <div class="phone-mockup">
+            <div class="phone-top"></div>
+            <div class="phone-app">
+              <strong>mybakup</strong>
+              <span>Trouver un praticien</span>
+              <div class="map-pin pin-one"></div>
+              <div class="map-pin pin-two"></div>
+              <div class="map-pin pin-three"></div>
+              <div class="phone-list">
+                <i></i><i></i><i></i>
+              </div>
+            </div>
+          </div>
+          <div class="doctor-card">Dr. Sofia Martins<br><small>Pédiatre</small></div>
+          <div class="plane-card">✈</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="assistant-section" id="how-it-works" aria-labelledby="assistant-title">
+      <div class="assistant-container">
+        <h2 class="assistant-title" id="assistant-title">
+          Comment consulter un praticien <span>local à l’étranger ?</span>
+        </h2>
+
+        <ol class="journey" aria-label="Étapes du parcours">
+          <li><b>01</b><span>Destination</span></li>
+          <li><b>02</b><span>Praticiens</span></li>
+          <li><b>03</b><span>Propositions</span></li>
+          <li><b>04</b><span>Confirmation</span></li>
+        </ol>
+
+        <div class="assistant-grid">
+          <section class="assistant-card chat-card" aria-labelledby="chat-heading">
+            <div class="card-heading">
+              <h3 id="chat-heading">Votre demande</h3>
+              <button id="reset-button" class="reset-button" type="button">↻ Nouvelle demande</button>
+            </div>
+
+            <div id="messages" class="messages" aria-live="polite" aria-relevant="additions">
+              <p class="message bot" id="initial-message"></p>
+            </div>
+
+            <div id="quick-replies" class="quick-replies" aria-label="Réponses rapides" hidden></div>
+
+            <form id="chat" class="chat-form" novalidate>
+              <label for="message" class="sr-only">Votre message</label>
+              <input id="message" name="message" type="text" autocomplete="off" required>
+              <button class="send-button" type="submit" aria-label="Envoyer votre message">➜</button>
+            </form>
+          </section>
+
+          <section class="assistant-card results-card" aria-labelledby="results-heading">
+            <div class="card-heading">
+              <h3 id="results-heading">Professionnels recommandés</h3>
+              <span id="result-count" class="result-count" hidden></span>
+            </div>
+
+            <div id="emergency" class="emergency-banner" role="alert" hidden></div>
+            <div id="expanded" class="expanded-note" hidden></div>
+            <div id="results" class="results-state" aria-live="polite">
+              La liste apparaîtra après l’analyse de votre demande.
+            </div>
+          </section>
+        </div>
+
+        <p class="disclaimer">Cet outil vous oriente, il ne remplace pas un avis médical.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer" id="contact">
+    <div class="footer-grid">
+      <section>
+        <img class="footer-logo" src="/assets/mybakup_logo.png" alt="MyBakup" height="36">
+        <p>Votre solution de télémédecine mondiale. Des médecins parlant votre langue, partout dans le monde, disponibles rapidement.</p>
+        <div class="social-links" aria-label="Réseaux sociaux">
+          <a href="#" aria-label="Facebook">f</a>
+          <a href="#" aria-label="Instagram">◎</a>
+        </div>
+      </section>
+
+      <section>
+        <h2>SERVICES</h2>
+        <a href="#assistant-title">Trouver un médecin</a>
+        <a href="#">Traducteur médical</a>
+        <a href="#how-it-works">Comment ça marche</a>
+        <a href="#praticien">Espace praticien</a>
+      </section>
+
+      <section id="mission">
+        <h2>À PROPOS</h2>
+        <a href="#">Notre mission</a>
+        <a href="#blog" id="blog">Blog</a>
+        <a href="#contact">Contact</a>
+      </section>
+
+      <section>
+        <h2>LÉGAL</h2>
+        <a href="#">Mentions légales</a>
+        <a href="#">CGU / CGV</a>
+        <a href="#">CGU Praticiens</a>
+        <a href="#">Protection partenaires</a>
+        <a href="#">Politique de confidentialité</a>
+        <a href="#">Gérer mes cookies</a>
+      </section>
+    </div>
+    <div class="copyright">© 2026 MyBakup. Tous droits réservés.</div>
+  </footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

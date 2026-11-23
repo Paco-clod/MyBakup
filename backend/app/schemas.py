@@ -1,0 +1,68 @@
+"""Schémas Pydantic 2 utilisés aux frontières de l'API et du moteur de matching."""
+
+from pydantic import BaseModel, Field
+
+
+class IntakeResult(BaseModel):
+    """Résultat structuré de l'analyse d'une demande voyageur."""
+
+    location: str | None = None
+    country: str | None = None
+    language: str | None = None
+    for_who: str | None = None
+    age: int | None = Field(default=None, ge=0, le=130)
+    motive: str | None = None
+    specialty: str | None = None
+    delay: str | None = None
+    emergency: bool = False
+    missing_fields: list[str] = Field(default_factory=list)
+    confiance: dict[str, float] = Field(default_factory=dict)
+
+
+class Practitioner(BaseModel):
+    """Praticien fictif chargé depuis le référentiel CSV."""
+
+    id: str
+    name: str
+    specialty: str
+    languages: list[str]
+    city: str
+    country: str
+    address: str
+    latitude: float
+    longitude: float
+    availability: str
+    experienceYears: int = Field(ge=0)
+    availableToday: bool
+
+
+class CriterionDetail(BaseModel):
+    """Détail explicable d'un critère de classement."""
+
+    points: float
+    weight: float
+    explanation: str
+
+
+class MatchResult(BaseModel):
+    """Résultat de classement d'un praticien."""
+
+    praticien: Practitioner
+    score: float = Field(ge=0)
+    details: dict[str, CriterionDetail]
+    explanation: str
+    distanceKm: float | None = None
+
+
+class IntakeRequest(BaseModel):
+    """Corps de requête pour l'endpoint d'AI Intake."""
+
+    message: str = Field(min_length=1)
+    request: IntakeResult | None = None
+    reset: bool = False
+
+
+class MatchRequest(BaseModel):
+    """Corps de requête pour le moteur de matching."""
+
+    request: IntakeResult

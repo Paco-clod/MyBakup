@@ -1,0 +1,272 @@
+import { texts } from "./texts.js";
+
+const API_BASE = "http://127.0.0.1:8000";
+const messages = document.querySelector("#messages");
+const results = document.querySelector("#results");
+const emergencyBanner = document.querySelector("#emergency");
+const expandedBanner = document.querySelector("#expanded");
+const quickReplies = document.querySelector("#quick-replies");
+const resultCount = document.querySelector("#result-count");
+const form = document.querySelector("#chat");
+const input = document.querySelector("#message");
+const sendButton = form.querySelector("button");
+const resetButton = document.querySelector("#reset-button");
+const languageSelect = document.querySelector("#language-select");
+
+let currentRequest = {};
+let busy = false;
+let locale = "fr";
+
+document.querySelector("#chat-heading").textContent = texts.chatHeading;
+document.querySelector("#results-heading").textContent = texts.resultsHeading;
+document.querySelector("#initial-message").textContent = texts.initialMessage;
+input.placeholder = texts.placeholder;
+
+function escapeHtml(value) {
+  const element = document.createElement("span");
+  element.textContent = String(value ?? "");
+  return element.innerHTML;
+}
+
+function addMessage(text, type) {
+  const message = document.createElement("p");
+  message.className = `message ${type}`;
+  message.textContent = text;
+  messages.appendChild(message);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+async function postJson(path, body) {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(`${API_BASE}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return await response.json();
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
+function setBusy(isBusy, label) {
+  busy = isBusy;
+  sendButton.disabled = isBusy;
+  input.disabled = isBusy;
+  resetButton.disabled = isBusy;
+  if (isBusy) {
+    results.className = "results-state";
+    results.innerHTML = `<span class="loading">${escapeHtml(label)}</span>`;
+  }
+}
+
+function showQuickReplies() {
+  quickReplies.hidden = false;
+  quickReplies.innerHTML = [
+    texts.quickFiveHours,
+    texts.quickToday,
+  ].map((label) =>
+    `<button type="button" data-reply="${escapeHtml(label)}">${escapeHtml(label)}</button>`
+  ).join("");
+}
+
+function hideQuickReplies() {
+  quickReplies.hidden = true;
+  quickReplies.innerHTML = "";
+}
+
+function resetInterface() {
+  currentRequest = {};
+  locale = languageSelect.value;
+  messages.innerHTML = "";
+  addMessage(texts.initialMessage, "bot");
+  emergencyBanner.hidden = true;
+  emergencyBanner.innerHTML = "";
+  expandedBanner.hidden = true;
+  resultCount.hidden = true;
+  hideQuickReplies();
+  results.hidden = false;
+  results.className = "results-state";
+  results.textContent = texts.resultsPlaceholder;
+  input.value = "";
+  input.focus();
+}
+
+async function resetAll() {
+  if (busy) return;
+  setBusy(true, texts.resetting);
+  try {
+    await postJson("/api/reset", {});
+  } catch {
+    // Le reset local reste disponible même si l'API est momentanément indisponible.
+  } finally {
+    setBusy(false, "");
+  }
+  resetInterface();
+}
+
+function renderEmergency(numbers) {
+  emergencyBanner.hidden = false;
+  emergencyBanner.innerHTML = `
+    <strong>${texts.emergencyTitle}</strong>
+    ${texts.emergencyInstruction}
+    ${numbers.length ? `<br><strong>Numéros d’urgence : ${numbers.map(escapeHtml).join(", ")}</strong>` : ""}
+    <br><button type="button" class="cancel-alert">${texts.cancelAlert}</button>
+  `;
+  expandedBanner.hidden = true;
+  resultCount.hidden = true;
+  results.hidden = true;
+  hideQuickReplies();
+  emergencyBanner.querySelector(".cancel-alert").addEventListener("click", resetAll);
+}
+
+function renderResults(data) {
+  emergencyBanner.hidden = true;
+  results.hidden = false;
+  expandedBanner.hidden = !data.expanded;
+  expandedBanner.textContent = data.expanded ? texts.expanded : "";
+  hideQuickReplies();
+
+  if (!data.results?.length) {
+    resultCount.hidden = true;
+    results.className = "results-state";
+    results.textContent = texts.noResults;
+    return;
+  }
+
+  resultCount.hidden = false;
+  resultCount.textContent = `${data.results.length} résultat${data.results.length > 1 ? "s" : ""}`;
+  results.className = "";
+  results.innerHTML = data.results.map((match) => {
+    const practitioner = match.praticien;
+    const criteria = Object.entries(match.details).map(([name, detail]) => {
+      const percentage = detail.weight
+        ? Math.max(0, Math.min(100, (detail.points / detail.weight) * 100))
+        : 0;
+      return `
+        <div class="criterion-row">
+          <span>${escapeHtml(name)}</span>
+          <div class="bar" aria-hidden="true"><div class="bar-fill" style="width:${percentage}%"></div></div>
+          <span>${Math.round(detail.points * 10) / 10}/${detail.weight}</span>
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <article class="practitioner-card">
+        <div class="card-header">
+          <div>
+            <h3 class="practitioner-name">${escapeHtml(practitioner.name)}</h3>
+            <p class="meta">${escapeHtml(practitioner.specialty)}</p>
+            <p class="meta">${escapeHtml(practitioner.city)} · ${escapeHtml(practitioner.country)} · ${match.distanceKm ?? "—"} km</p>
+          </div>
+          <div class="score" aria-label="Score global : ${match.score} sur 100">${match.score}<small>/100</small></div>
+        </div>
+        <div class="badges">
+          ${practitioner.languages.map((language) => `<span class="badge">${escapeHtml(language)}</span>`).join("")}
+          <span class="badge">${escapeHtml(practitioner.availability)}</span>
+        </div>
+        <div class="criteria" aria-label="Détail du score">${criteria}</div>
+        <p class="explanation">${escapeHtml(match.explanation)}</p>
+        <button type="button" class="select-practitioner" data-practitioner="${escapeHtml(practitioner.name)}">
+          ${texts.selectPractitioner}
+        </button>
+      </article>
+    `;
+  }).join("");
+
+  results.querySelectorAll(".select-practitioner").forEach((button) => {
+    button.addEventListener("click", () => {
+      addMessage(`${texts.selectedPrefix}${button.dataset.practitioner}`, "bot");
+      button.textContent = texts.selected;
+      button.disabled = true;
+    });
+  });
+}
+
+async function runMatch() {
+  setBusy(true, texts.loadingMatch);
+  try {
+    const data = await postJson("/api/match", { request: currentRequest });
+    if (data.emergency) renderEmergency(data.emergency_numbers || []);
+    else renderResults(data);
+  } catch (error) {
+    results.hidden = false;
+    results.className = "results-state";
+    results.textContent = `${texts.network} (${error.name === "AbortError" ? "délai dépassé" : "connexion refusée"})`;
+  } finally {
+    setBusy(false, "");
+  }
+}
+
+async function submitMessage(text) {
+  if (busy || !text.trim()) return;
+  addMessage(text.trim(), "user");
+  input.value = "";
+  hideQuickReplies();
+  setBusy(true, texts.loadingIntake);
+
+  try {
+    const data = await postJson("/api/intake", {
+      message: text,
+      request: currentRequest,
+      reset: false,
+    });
+    currentRequest = data.intake;
+
+    if (data.intake.emergency) {
+      renderEmergency(data.emergency_numbers || []);
+      addMessage(texts.emergencyChat, "bot");
+      return;
+    }
+
+    emergencyBanner.hidden = true;
+    results.hidden = false;
+
+    if (data.missing_questions?.length) {
+      const question = data.missing_questions[0];
+      addMessage(question.question, "bot");
+      results.textContent = question.question;
+      if (question.field === "delay") showQuickReplies();
+      return;
+    }
+
+    addMessage(texts.complete, "bot");
+    await runMatch();
+  } catch (error) {
+    addMessage(texts.unavailable, "bot");
+    results.hidden = false;
+    results.className = "results-state";
+    results.textContent = `${texts.network} (${error.name === "AbortError" ? "délai dépassé" : "API indisponible"})`;
+  } finally {
+    setBusy(false, "");
+  }
+}
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  submitMessage(input.value);
+});
+
+quickReplies.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-reply]");
+  if (button) submitMessage(button.dataset.reply);
+});
+
+resetButton.addEventListener("click", resetAll);
+
+languageSelect.addEventListener("change", () => {
+  locale = languageSelect.value;
+  document.documentElement.lang = locale;
+  addMessage(texts.languageChanged[locale], "bot");
+});
+
+document.querySelector(".menu-toggle").addEventListener("click", (event) => {
+  const menu = document.querySelector("#nav-links");
+  const open = menu.classList.toggle("open");
+  event.currentTarget.setAttribute("aria-expanded", String(open));
+});
