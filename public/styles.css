@@ -306,19 +306,28 @@ a { color: inherit; }
 .chat-form {
   display: grid;
   grid-template-columns: 1fr 44px;
+  align-items: end;
   gap: 8px;
   padding: 12px;
   border-top: 1px solid #EDF0F3;
 }
-.chat-form input {
+.chat-form textarea {
   min-width: 0;
-  height: 44px;
+  width: 100%;
+  min-height: 84px;
   border: 1px solid #BAC4CC;
   border-radius: 12px;
-  padding: 0 12px;
+  padding: 10px 12px;
   background: #FFFFFF;
   color: var(--text);
-  font: inherit;
+  font-family: inherit;
+  line-height: 1.4;
+  resize: vertical;
+}
+.chat-form textarea:focus {
+  border-color: #F26522;
+  outline: 3px solid rgba(242, 101, 34, 0.18);
+  outline-offset: 1px;
 }
 .send-button {
   width: 44px;

@@ -252,6 +252,12 @@ form.addEventListener("submit", (event) => {
   submitMessage(input.value);
 });
 
+input.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+  event.preventDefault();
+  submitMessage(input.value);
+});
+
 quickReplies.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-reply]");
   if (button) submitMessage(button.dataset.reply);

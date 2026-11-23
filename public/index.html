@@ -77,7 +77,13 @@
 
             <form id="chat" class="chat-form" novalidate>
               <label for="message" class="sr-only">Votre message</label>
-              <input id="message" name="message" type="text" autocomplete="off" required>
+              <textarea
+                id="message"
+                name="message"
+                rows="3"
+                placeholder="Ex : Je suis à Lisbonne pour mon enfant de 4 ans qui a de la fièvre, on parle français, disponible dans les 5 heures..."
+                required
+              ></textarea>
               <button class="send-button" type="submit" aria-label="Envoyer votre message">➜</button>
             </form>
           </section>
