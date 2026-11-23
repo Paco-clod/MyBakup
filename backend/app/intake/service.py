@@ -8,6 +8,7 @@ from typing import Any
 import yaml
 
 from app.intake.provider import LLMProvider
+from app.observability import log_intake_event
 from app.referentials import load_cities, load_languages, load_specialties
 from app.schemas import IntakeResult
 
@@ -72,6 +73,7 @@ class IntakeService:
                 )
             result = base.model_copy(update={"emergency": True, "missing_fields": []})
             observability = self._observability(start)
+            log_intake_event(observability)
             return result, emergency_numbers, observability
 
         self.calls += 1
@@ -88,7 +90,9 @@ class IntakeService:
         if not result.delay:
             missing.append("delay")
         result.missing_fields = missing
-        return result, [], self._observability(start)
+        observability = self._observability(start)
+        log_intake_event(observability)
+        return result, [], observability
 
     def _observability(self, start: float) -> dict[str, Any]:
         """Retourne des métadonnées techniques sans aucun texte utilisateur brut."""
