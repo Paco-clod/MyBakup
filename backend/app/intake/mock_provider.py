@@ -1,0 +1,100 @@
+"""Fournisseur déterministe reproduisant les règles du prototype Node."""
+
+import re
+import unicodedata
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from app.intake.provider import LLMProvider
+from app.referentials import load_cities, load_motif_specialties
+from app.schemas import IntakeResult
+
+CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
+
+
+def normalize(text: str) -> str:
+    """Uniformise accents et casse pour rendre les règles prévisibles."""
+    decomposed = unicodedata.normalize("NFD", text)
+    return "".join(char for char in decomposed if not unicodedata.combining(char)).lower()
+
+
+class MockProvider(LLMProvider):
+    """Implémentation locale sans appel réseau ni texte envoyé à un fournisseur externe."""
+
+    def __init__(self) -> None:
+        with (CONFIG_DIR / "intake_terms.yaml").open("r", encoding="utf-8") as source:
+            self.terms: dict[str, Any] = yaml.safe_load(source)
+
+    def extract(self, message: str, previous: IntakeResult | None = None) -> IntakeResult:
+        previous = previous or IntakeResult()
+        value = normalize(message)
+        cities = load_cities()
+
+        location = previous.location
+        country = previous.country
+        for city, details in cities.items():
+            aliases = [normalize(alias) for alias in details["aliases"]]
+            if any(alias in value for alias in aliases):
+                location = city
+                country = details["country"]
+                break
+
+        language = previous.language
+        confidence: dict[str, float] = {}
+        for label, aliases in self.terms["languages"].items():
+            if any(normalize(alias) in value for alias in aliases):
+                language = label
+                confidence["language"] = 0.9
+                break
+
+        motive = previous.motive
+        for label, aliases in self.terms["motives"].items():
+            if any(normalize(alias) in value for alias in aliases):
+                motive = label
+                confidence["motive"] = 0.85
+                break
+
+        age = previous.age
+        age_match = re.search(
+            r"(?:fils|garcon|enfant|child|son).{0,20}?(\d{1,2})\s*(?:ans|years)",
+            value,
+        )
+        if age_match:
+            age = int(age_match.group(1))
+            confidence["age"] = 0.9
+
+        for_who = previous.for_who
+        if re.search(r"\b(fils|garcon|enfant|mineur|child|son)\b", value):
+            for_who = f"Mineur, {age} ans" if age is not None else "Enfant"
+            confidence["for_who"] = 0.85
+        elif re.search(r"\b(moi|je|myself)\b", value):
+            for_who = "Adulte"
+
+        delay = previous.delay
+        for label, aliases in self.terms["delays"].items():
+            if any(normalize(alias) in value for alias in aliases):
+                delay = label
+                confidence["delay"] = 0.9
+                break
+
+        specialty = previous.specialty
+        mapping = load_motif_specialties()
+        if age is not None and age < 18:
+            specialty = self.terms["minors_specialty"]
+        elif motive in mapping:
+            specialty = mapping[motive][0]
+
+        return IntakeResult(
+            location=location,
+            country=country,
+            language=language,
+            for_who=for_who,
+            age=age,
+            motive=motive,
+            specialty=specialty,
+            delay=delay,
+            emergency=previous.emergency,
+            confiance=confidence,
+        )

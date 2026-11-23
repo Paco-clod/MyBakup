@@ -1,0 +1,16 @@
+# Règles de démonstration ; hypothèses à valider avec MyBakup.
+languages:
+  Français: ["francais", "français", "french"]
+  Anglais: ["anglais", "english"]
+  Portugais: ["portugais", "portuguese"]
+  Espagnol: ["espagnol", "espanol", "spanish"]
+  Italien: ["italien", "italian", "italiano"]
+  Allemand: ["allemand", "german"]
+motives:
+  "Fièvre": ["fievre", "fièvre", "fever"]
+  "Mal à la gorge": ["mal a la gorge", "mal à la gorge", "sore throat", "angine"]
+  "Douleur": ["douleur", "pain"]
+delays:
+  "Urgent (moins de 5 h)": ["5 heures", "5h", "urgent"]
+  "Standard (moins de 24 h)": ["dans la journee", "dans la journée", "aujourd'hui", "today", "moins de 24"]
+minors_specialty: "Pédiatre"
