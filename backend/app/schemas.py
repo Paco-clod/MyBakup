@@ -51,3 +51,16 @@ class MatchResult(BaseModel):
     score: float = Field(ge=0)
     details: dict[str, CriterionDetail]
     explanation: str
+
+
+class IntakeRequest(BaseModel):
+    """Corps de requête pour l'endpoint d'AI Intake."""
+
+    message: str = Field(min_length=1)
+    request: IntakeResult | None = None
+
+
+class MatchRequest(BaseModel):
+    """Corps de requête pour le moteur de matching."""
+
+    request: IntakeResult
