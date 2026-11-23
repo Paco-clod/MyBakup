@@ -6,12 +6,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from app.config import settings
+from app.intake.mistral_provider import MistralProvider
 from app.intake.mock_provider import MockProvider
 from app.intake.service import IntakeService
 from app.matching.engine import MatchingEngine
 from app.practitioner_store import load_practitioners
 from app.referentials import load_cities
-from app.schemas import IntakeRequest, MatchRequest, Practitioner
+from app.schemas import IntakeRequest, IntakeResult, MatchRequest, Practitioner
 
 app = FastAPI(title="MyBakup Backend", version="0.1.0")
 app.add_middleware(
@@ -22,16 +24,26 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-intake_service = IntakeService(MockProvider())
+provider_name = settings.intake_provider.lower()
+if provider_name == "mistral" and settings.mistral_api_key:
+    intake_provider = MistralProvider(
+        api_key=settings.mistral_api_key,
+        model=settings.mistral_model,
+        timeout_seconds=settings.mistral_timeout_seconds,
+    )
+else:
+    intake_provider = MockProvider()
+intake_service = IntakeService(intake_provider)
 matching_engine = MatchingEngine()
 
 
 @app.post("/api/intake")
-def intake(payload: IntakeRequest) -> dict[str, object]:
+async def intake(payload: IntakeRequest) -> dict[str, object]:
     """Structure la demande et ajoute uniquement les questions non couvertes."""
-    result, emergency_numbers, observability = intake_service.process(
+    result, emergency_numbers, observability = await intake_service.process(
         payload.message,
-        payload.request,
+        None if payload.reset else payload.request,
+        reset=payload.reset,
     )
     questions = {
         "location": "Dans quelle ville êtes-vous actuellement ?",
@@ -92,6 +104,12 @@ def match(payload: MatchRequest) -> dict[str, object]:
         "results": results,
         "expanded": expanded,
     }
+
+
+@app.post("/api/reset")
+def reset() -> dict[str, object]:
+    """Réinitialise explicitement le contexte côté utilisateur."""
+    return {"intake": IntakeResult(), "emergency": False}
 
 
 @app.get("/api/practitioners", response_model=list[Practitioner])

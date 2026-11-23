@@ -27,7 +27,11 @@ class MockProvider(LLMProvider):
         with (CONFIG_DIR / "intake_terms.yaml").open("r", encoding="utf-8") as source:
             self.terms: dict[str, Any] = yaml.safe_load(source)
 
-    def extract(self, message: str, previous: IntakeResult | None = None) -> IntakeResult:
+    async def extract(
+        self,
+        message: str,
+        previous: IntakeResult | None = None,
+    ) -> IntakeResult:
         previous = previous or IntakeResult()
         value = normalize(message)
         cities = load_cities()
@@ -95,6 +99,6 @@ class MockProvider(LLMProvider):
             motive=motive,
             specialty=specialty,
             delay=delay,
-            emergency=previous.emergency,
+            emergency=False,
             confiance=confidence,
         )

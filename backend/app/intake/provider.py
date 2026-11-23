@@ -8,6 +8,10 @@ from app.schemas import IntakeResult
 class LLMProvider(Protocol):
     """Contrat stable permettant de remplacer plus tard le mock ou une API distante."""
 
-    def extract(self, message: str, previous: IntakeResult | None = None) -> IntakeResult:
+    async def extract(
+        self,
+        message: str,
+        previous: IntakeResult | None = None,
+    ) -> IntakeResult:
         """Structure une demande sans générer de diagnostic."""
         ...

@@ -39,14 +39,18 @@ class IntakeService:
             for signal in signals
         )
 
-    def process(
+    async def process(
         self,
         message: str,
         previous: IntakeResult | None = None,
+        reset: bool = False,
     ) -> tuple[IntakeResult, list[str], dict[str, Any]]:
         """Exécute garde-fou, fournisseur puis normalisation par les référentiels."""
         start = time.perf_counter()
-        emergency = self.detect_emergency(message) or bool(previous and previous.emergency)
+        if reset:
+            previous = None
+
+        emergency = self.detect_emergency(message)
         if emergency:
             base = previous or IntakeResult()
             cities = load_cities()
@@ -71,13 +75,18 @@ class IntakeService:
                     ),
                     [],
                 )
-            result = base.model_copy(update={"emergency": True, "missing_fields": []})
+            result = base.model_copy(
+                update={
+                    "emergency": True,
+                    "missing_fields": [],
+                }
+            )
             observability = self._observability(start)
             log_intake_event(observability)
             return result, emergency_numbers, observability
 
         self.calls += 1
-        result = self.provider.extract(message, previous)
+        result = await self.provider.extract(message, previous)
 
         if result.language not in load_languages():
             result.language = None

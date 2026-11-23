@@ -18,3 +18,10 @@ ruff check .
 pytest
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
+
+## Provider d'intake
+
+Par défaut, configurez `INTAKE_PROVIDER=mistral` et `MISTRAL_API_KEY` dans `.env`
+pour utiliser Mistral. Sans clé, ou en cas d'échec réseau/quota/JSON, le backend
+bascule automatiquement sur le parseur local déterministe. Utilisez
+`INTAKE_PROVIDER=mock` pour désactiver Mistral explicitement.

@@ -59,6 +59,7 @@ class IntakeRequest(BaseModel):
 
     message: str = Field(min_length=1)
     request: IntakeResult | None = None
+    reset: bool = False
 
 
 class MatchRequest(BaseModel):
