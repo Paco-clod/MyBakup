@@ -7,12 +7,12 @@ const emergencyBanner = document.querySelector("#emergency");
 const expandedBanner = document.querySelector("#expanded");
 const quickReplies = document.querySelector("#quick-replies");
 const resultCount = document.querySelector("#result-count");
-const form = document.querySelector("#chat");
-const input = document.querySelector("#message");
-const sendButton = form.querySelector("button");
+const form = document.querySelector("#chat-form");
+const input = document.querySelector("#message-input");
+const sendButton = document.querySelector("#send-btn");
 const resetButton = document.querySelector("#reset-button");
 const languageSelect = document.querySelector("#language-select");
-const dictationButton = document.querySelector("#dictation-button");
+const dictationButton = document.querySelector("#voice-btn");
 
 let currentRequest = {};
 let busy = false;
@@ -91,6 +91,7 @@ function stopDictation() {
   }
   recognition = null;
   isDictating = false;
+  dictationButton.classList.remove("is-recording");
   dictationButton.setAttribute("aria-pressed", "false");
   dictationButton.setAttribute("aria-label", "Commencer la dictée vocale");
 }
@@ -135,12 +136,14 @@ function startDictation() {
 
   recognition.onend = () => {
     isDictating = false;
+    dictationButton.classList.remove("is-recording");
     dictationButton.setAttribute("aria-pressed", "false");
     dictationButton.setAttribute("aria-label", "Commencer la dictée vocale");
   };
 
   recognition.start();
   isDictating = true;
+  dictationButton.classList.add("is-recording");
   dictationButton.setAttribute("aria-pressed", "true");
   dictationButton.setAttribute("aria-label", "Arrêter la dictée vocale");
   input.focus();

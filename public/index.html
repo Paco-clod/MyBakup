@@ -75,28 +75,39 @@
 
             <div id="quick-replies" class="quick-replies" aria-label="Réponses rapides" hidden></div>
 
-            <form id="chat" class="chat-form" novalidate>
-              <label for="message" class="sr-only">Votre message</label>
+            <form id="chat-form" class="composer-box">
               <textarea
-                id="message"
-                name="message"
+                id="message-input"
+                class="composer-textarea"
                 rows="3"
                 placeholder="Exemple : Je suis à Lisbonne avec mon fils de 4 ans, il a de la fièvre depuis hier, on parle français..."
                 required
               ></textarea>
-              <div class="chat-actions">
+              <div class="composer-toolbar">
                 <button
-                  id="dictation-button"
-                  class="dictation-button"
                   type="button"
-                  aria-pressed="false"
-                  aria-label="Commencer la dictée vocale"
+                  id="voice-btn"
+                  class="composer-icon-btn"
+                  title="Dictée vocale"
+                  aria-label="Dictée vocale"
                 >
-                  <span aria-hidden="true">🎙️</span>
-                  <span>Dictée vocale</span>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                    <line x1="12" x2="12" y1="19" y2="22"/>
+                  </svg>
                 </button>
-                <button class="send-button" type="submit" aria-label="Envoyer votre message">
-                  Envoyer <span aria-hidden="true">→</span>
+                <button
+                  type="submit"
+                  id="send-btn"
+                  class="composer-send-btn"
+                  title="Envoyer"
+                  aria-label="Envoyer"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="19" x2="12" y2="5"/>
+                    <polyline points="5 12 12 5 19 12"/>
+                  </svg>
                 </button>
               </div>
             </form>

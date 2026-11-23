@@ -147,9 +147,7 @@ a { color: inherit; }
 }
 
 .button-primary,
-.send-button,
-.select-practitioner,
-.hero-search {
+.select-practitioner {
   border: 0;
   background: var(--primary);
   color: #FFFFFF;
@@ -157,9 +155,7 @@ a { color: inherit; }
 }
 
 .button-primary:hover,
-.send-button:hover,
-.select-practitioner:hover,
-.hero-search:hover {
+.select-practitioner:hover {
   background: var(--primary-hover);
 }
 
@@ -309,69 +305,102 @@ a { color: inherit; }
   cursor: pointer;
 }
 
-.chat-form {
+.composer-box {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-top: 1px solid #EDF0F3;
-}
-.chat-form textarea {
-  box-sizing: border-box;
-  min-width: 0;
   width: 100%;
-  height: 84px;
-  min-height: 84px;
-  border: 1px solid #D1D5DB;
-  border-radius: 12px;
-  padding: 10px 12px;
+  box-sizing: border-box;
   background: #FFFFFF;
-  color: var(--text);
-  font-family: inherit;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 12px 14px 10px 14px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.composer-box:focus-within {
+  border-color: #F26522;
+  box-shadow: 0 0 0 3px rgba(242, 101, 34, 0.12);
+}
+
+.composer-textarea {
+  width: 100%;
+  height: 68px;
+  border: none !important;
+  outline: none !important;
+  resize: none !important;
+  background: transparent;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
   font-size: 13.5px;
   line-height: 1.45;
-  resize: none;
+  color: #1E293B;
+  padding: 0;
+  margin: 0;
+  box-sizing: border-box;
 }
-.chat-form textarea:focus {
-  border-color: #F26522;
-  outline: 3px solid rgba(242, 101, 34, 0.18);
-  outline-offset: 1px;
+
+.composer-textarea::placeholder {
+  color: #94A3B8;
+  font-family: inherit;
 }
-.chat-actions {
+
+.composer-toolbar {
   display: flex;
-  width: 100%;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   gap: 8px;
+  margin-top: 6px;
 }
-.dictation-button {
-  min-height: 44px;
-  border: 1px solid #D1D5DB;
-  border-radius: 12px;
-  background: #FFFFFF;
-  color: var(--navy);
-  padding: 0 10px;
+
+.composer-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: #64748B;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 700;
+  justify-content: center;
   cursor: pointer;
+  transition: background 0.2s, color 0.2s;
 }
-.dictation-button[aria-pressed="true"] {
-  border-color: #F26522;
-  background: #FFF8F4;
-  color: #A33C10;
+
+.composer-icon-btn:hover {
+  background: #F1F5F9;
+  color: #1E293B;
 }
-.send-button {
-  min-width: 108px;
-  height: 44px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 12px;
+
+.composer-icon-btn.is-recording {
+  background: #FEE2E2;
+  color: #DC2626;
+  animation: composer-pulse 1.2s ease-in-out infinite;
+}
+
+.composer-send-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: #F26522;
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
-  font-size: 18px;
+  transition: background 0.2s, transform 0.1s;
+}
+
+.composer-send-btn:hover {
+  background: #D9531E;
+}
+
+.composer-send-btn:active {
+  transform: scale(0.96);
+}
+
+@keyframes composer-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.16); }
+  50% { box-shadow: 0 0 0 5px rgba(220, 38, 38, 0.10); }
 }
 
 .results-card {
