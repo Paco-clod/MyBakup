@@ -168,4 +168,5 @@ class MatchingEngine:
             score=score,
             details=details,
             explanation=sentence,
+            distanceKm=round(distance, 1),
         )

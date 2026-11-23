@@ -1,7 +1,10 @@
 """Application FastAPI du backend MyBakup."""
 
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.intake.mock_provider import MockProvider
 from app.intake.service import IntakeService
@@ -101,3 +104,8 @@ def practitioners() -> list[Practitioner]:
 def health() -> dict[str, str]:
     """Indique que le processus API répond."""
     return {"status": "ok"}
+
+
+# Les fichiers statiques sont montés après les routes API afin qu'ils ne masquent aucune API.
+PUBLIC_DIR = Path(__file__).resolve().parents[2] / "public"
+app.mount("/", StaticFiles(directory=PUBLIC_DIR, html=True), name="public")

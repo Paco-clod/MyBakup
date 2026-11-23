@@ -51,6 +51,7 @@ class MatchResult(BaseModel):
     score: float = Field(ge=0)
     details: dict[str, CriterionDetail]
     explanation: str
+    distanceKm: float | None = None
 
 
 class IntakeRequest(BaseModel):
