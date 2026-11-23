@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyBakup — Trouver un professionnel</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; color: #18323a; background: #f4f8f7; }
+    body { margin: 0; }
+    main { max-width: 980px; margin: auto; padding: 24px; display: grid; grid-template-columns: 340px 1fr; gap: 24px; }
+    h1 { grid-column: 1 / -1; margin-bottom: 0; }
+    .panel { background: white; border-radius: 14px; padding: 18px; box-shadow: 0 4px 18px #19343a12; }
+    #messages { min-height: 220px; max-height: 420px; overflow: auto; }
+    .message { margin: 8px 0; padding: 10px 12px; border-radius: 10px; max-width: 90%; }
+    .bot { background: #e9f4f1; }
+    .user { background: #285c63; color: white; margin-left: auto; }
+    form { display: flex; gap: 8px; }
+    input { flex: 1; border: 1px solid #bdcfcb; border-radius: 8px; padding: 10px; }
+    button { border: 0; border-radius: 8px; background: #e77b4f; color: white; padding: 10px 14px; cursor: pointer; }
+    .card { border: 1px solid #d9e5e2; border-radius: 10px; padding: 14px; margin: 10px 0; }
+    .card strong { color: #174d55; }
+    .badge { display: inline-block; background: #edf5e9; color: #3c5f29; border-radius: 999px; padding: 4px 8px; margin: 3px 3px 0 0; font-size: 13px; }
+    .emergency { background: #fff0ee; border: 2px solid #c53b31; color: #7d1d17; }
+    @media (max-width: 700px) { main { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>MyBakup</h1>
+  <section class="panel">
+    <h2>Votre demande</h2>
+    <div id="messages" aria-live="polite">
+      <div class="message bot">Bonjour. Décrivez votre besoin, votre ville, la langue souhaitée et la personne concernée.</div>
+    </div>
+    <form id="chat">
+      <input id="message" aria-label="Votre message" placeholder="Ex. Je suis à Lisbonne..." autocomplete="off" required>
+      <button type="submit">Envoyer</button>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>Professionnels recommandés</h2>
+    <div id="results">La liste apparaîtra après l'analyse de votre demande.</div>
+  </section>
+</main>
+<script>
+let request = {};
+const messages = document.querySelector("#messages");
+const results = document.querySelector("#results");
+
+function addMessage(text, type) {
+  const div = document.createElement("div");
+  div.className = `message ${type}`;
+  div.textContent = text;
+  messages.appendChild(div);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+async function match() {
+  const response = await fetch("/api/match", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ request })
+  });
+  const data = await response.json();
+  results.innerHTML = data.practitioners.map((item, index) => `
+    <article class="card">
+      <strong>${index + 1}. ${item.name}</strong> — ${item.specialty}<br>
+      ${item.address}, ${item.city} · ${item.distanceKm} km<br>
+      <small>Disponibilité : ${item.availability}</small><br>
+      ${item.reasons.map(reason => `<span class="badge">${reason}</span>`).join("")}
+    </article>`).join("");
+}
+
+document.querySelector("#chat").addEventListener("submit", async event => {
+  event.preventDefault();
+  const input = document.querySelector("#message");
+  const text = input.value.trim();
+  if (!text) return;
+  addMessage(text, "user");
+  input.value = "";
+
+  const response = await fetch("/api/intake", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message: text, request })
+  });
+  const data = await response.json();
+  request = data.request;
+
+  if (data.emergency) {
+    const numbers = request.location === "Lisbonne" ? "112" : "les numéros d'urgence locaux";
+    results.innerHTML = `<div class="card emergency"><strong>Urgence détectée</strong><br>Appelez immédiatement le ${numbers}.<br>Ne répondez pas à cette page avec une demande de praticien.</div>`;
+    addMessage(`J'ai détecté une urgence. Appelez immédiatement le ${numbers}.`, "bot");
+  } else if (data.missing.length) {
+    addMessage(data.missing[0].question, "bot");
+  } else {
+    addMessage("Votre demande est complète. Voici les professionnels les mieux adaptés.", "bot");
+    await match();
+  }
+});
+</script>
+</body>
+</html>
