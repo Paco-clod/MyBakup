@@ -63,8 +63,9 @@ a { color: inherit; }
 
 .brand img,
 .footer-logo {
-  height: 36px;
+  height: 40px;
   width: auto;
+  min-width: 110px;
   object-fit: contain;
   display: block;
 }
@@ -164,177 +165,24 @@ a { color: inherit; }
 
 .menu-toggle { display: none; }
 
-.hero {
-  min-height: 430px;
-  background: var(--surface);
-  border-bottom: 1px solid #EEF1F4;
-  overflow: hidden;
-}
-
-.hero-inner {
-  max-width: 1240px;
-  min-height: 430px;
-  margin: 0 auto;
-  padding: 52px 24px 36px;
-  display: grid;
-  grid-template-columns: 48% 52%;
-  align-items: center;
-}
-
-.hero-copy h1 {
-  max-width: 590px;
-  margin: 0;
-  color: var(--navy);
-  font-family: "Plus Jakarta Sans", "Inter", sans-serif;
-  font-size: clamp(38px, 4vw, 58px);
-  line-height: 1.08;
-  letter-spacing: -2.5px;
-}
-
-.hero-copy h1 span { color: var(--primary); }
-
-.hero-subtitle {
-  margin: 18px 0 20px;
-  color: var(--muted);
-  font-size: 17px;
-}
-
-.hero-benefits {
-  max-width: 620px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px 24px;
-  color: #425466;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.hero-benefits span::first-letter { color: var(--primary); }
-
-.hero-visual {
-  position: relative;
-  min-height: 330px;
-}
-
-.visual-backdrop {
-  position: absolute;
-  width: 560px;
-  height: 300px;
-  right: -10px;
-  bottom: 0;
-  border-radius: 48% 28% 36% 44%;
-  background: linear-gradient(135deg, #F2F5F8 20%, #F9FBFD);
-  transform: rotate(-3deg);
-}
-
-.phone-mockup {
-  position: absolute;
-  z-index: 2;
-  width: 170px;
-  height: 290px;
-  right: 168px;
-  bottom: 18px;
-  border: 7px solid #273746;
-  border-radius: 26px;
-  background: var(--surface);
-  box-shadow: 0 18px 35px rgba(44, 62, 80, 0.18);
-  transform: rotate(5deg);
-  overflow: hidden;
-}
-
-.phone-top {
-  height: 18px;
-  background: #273746;
-  border-radius: 0 0 9px 9px;
-  width: 64px;
-  margin: 0 auto;
-}
-
-.phone-app {
-  position: relative;
-  height: 260px;
-  padding: 10px;
-  color: var(--navy);
-  font-size: 9px;
-  background:
-    radial-gradient(circle at 70% 55%, #FCE5DA 0 20px, transparent 21px),
-    linear-gradient(#F7FAFC 58%, #EDF3F5);
-}
-
-.phone-app strong { color: var(--primary); display: block; }
-.phone-app span { display: block; margin: 8px 0; font-weight: 700; }
-
-.map-pin {
-  position: absolute;
-  width: 11px;
-  height: 11px;
-  border: 3px solid var(--primary);
-  border-radius: 50%;
-  background: #FFFFFF;
-}
-.pin-one { left: 42px; top: 85px; }
-.pin-two { left: 95px; top: 110px; }
-.pin-three { left: 67px; top: 145px; }
-
-.phone-list {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 8px;
-  display: grid;
-  gap: 5px;
-}
-.phone-list i { height: 38px; background: #FFFFFF; border-radius: 7px; box-shadow: 0 3px 8px rgba(44,62,80,.08); }
-
-.doctor-card,
-.plane-card {
-  position: absolute;
-  z-index: 3;
-  background: var(--surface);
-  box-shadow: 0 12px 28px rgba(44, 62, 80, 0.14);
-}
-
-.doctor-card {
-  right: 8px;
-  bottom: 30px;
-  border-radius: 18px;
-  padding: 14px 18px;
-  color: var(--navy);
-  font-weight: 800;
-}
-.doctor-card small { color: var(--primary); }
-
-.plane-card {
-  right: 20px;
-  top: 36px;
-  width: 90px;
-  height: 62px;
-  border-radius: 16px;
-  display: grid;
-  place-items: center;
-  color: var(--primary);
-  font-size: 38px;
-  transform: rotate(-8deg);
-}
-
 .assistant-section {
-  padding: 30px 24px 34px;
+  padding: 16px 24px 24px;
   background: var(--page);
 }
 
 .assistant-container { max-width: 1240px; margin: 0 auto; }
 
 .assistant-title {
-  margin: 0 0 18px;
+  margin: 0 0 10px;
   color: var(--navy);
   font-family: "Plus Jakarta Sans", "Inter", sans-serif;
-  font-size: 24px;
+  font-size: 22px;
   letter-spacing: -0.6px;
 }
 .assistant-title span { color: var(--primary); }
 
 .journey {
-  margin: 0 0 20px;
+  margin: 0 0 12px;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -343,7 +191,7 @@ a { color: inherit; }
 }
 
 .journey li {
-  min-height: 54px;
+  min-height: 46px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -357,8 +205,8 @@ a { color: inherit; }
 }
 
 .journey b {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   margin-left: 8px;
   display: grid;
   place-items: center;
@@ -383,7 +231,7 @@ a { color: inherit; }
 }
 
 .chat-card {
-  height: 520px;
+  height: min(520px, calc(100vh - 210px));
   display: grid;
   grid-template-rows: auto 1fr auto auto;
   overflow: hidden;
@@ -481,7 +329,7 @@ a { color: inherit; }
 }
 
 .results-card {
-  min-height: 520px;
+  min-height: min(520px, calc(100vh - 210px));
   padding-bottom: 16px;
 }
 .results-state { padding: 18px 16px; color: var(--muted); }
@@ -598,8 +446,6 @@ select:focus-visible {
 @media (max-width: 1080px) {
   .nav-links { gap: 14px; }
   .button-outline { display: none; }
-  .hero-inner { grid-template-columns: 52% 48%; }
-  .hero-visual { transform: scale(.88); transform-origin: right center; }
 }
 
 @media (max-width: 860px) {
@@ -628,23 +474,17 @@ select:focus-visible {
   .nav-links.open { display: flex; }
   .nav-link:hover::after, .nav-link.active::after { display: none; }
   .nav-actions { display: none; }
-  .hero-inner { grid-template-columns: 1fr; padding-top: 38px; }
-  .hero-visual { display: none; }
-  .hero { min-height: 390px; }
   .assistant-grid { grid-template-columns: 1fr; }
-  .chat-card { height: 500px; }
+  .chat-card { height: min(460px, calc(100vh - 230px)); }
+  .results-card { min-height: 420px; }
   .footer-grid { grid-template-columns: 1fr 1fr; }
 }
 
 @media (max-width: 560px) {
   .main-nav { padding: 0 16px; }
-  .brand img { height: 36px; }
-  .hero-inner { padding: 34px 16px 28px; }
-  .hero-copy h1 { font-size: 38px; letter-spacing: -1.8px; }
-  .hero-subtitle { font-size: 15px; }
-  .hero-benefits { grid-template-columns: 1fr; }
-  .assistant-section { padding: 24px 12px 28px; }
-  .assistant-title { font-size: 20px; }
+  .brand img { height: 40px; min-width: 110px; }
+  .assistant-section { padding: 12px 12px 24px; }
+  .assistant-title { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .journey { grid-template-columns: 1fr 1fr; }
   .chat-card { height: 520px; }
   .criterion-row { grid-template-columns: 72px 1fr 40px; }
