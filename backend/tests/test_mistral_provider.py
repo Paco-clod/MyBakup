@@ -27,11 +27,11 @@ def test_mistral_extracts_franglais_with_typo() -> None:
     payload = {
         "location": "Lisbonne",
         "country": "Portugal",
-        "language": "Français",
+        "language": "fr",
         "for_who": "Mineur, 4 ans",
         "age": 4,
         "motive": "Fièvre",
-        "specialty": "Pédiatre",
+        "specialty": "pediatrics",
         "delay": "Urgent (moins de 5 h)",
         "emergency": False,
         "missing_fields": [],
@@ -60,8 +60,8 @@ def test_mistral_extracts_franglais_with_typo() -> None:
 
     result = asyncio.run(run())
     assert result.location == "Lisbonne"
-    assert result.language == "Français"
-    assert result.specialty == "Pédiatre"
+    assert result.language == "fr"
+    assert result.specialty == "pediatrics"
     assert result.age == 4
     assert result.emergency is False
 
@@ -84,4 +84,4 @@ def test_mistral_429_falls_back_to_mock() -> None:
 
     result = asyncio.run(run())
     assert result.location == "Lisbonne"
-    assert result.specialty == "Pédiatre"
+    assert result.specialty == "pediatrics"

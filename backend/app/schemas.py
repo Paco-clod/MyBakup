@@ -34,6 +34,7 @@ class Practitioner(BaseModel):
     availability: str
     experienceYears: int = Field(ge=0)
     availableToday: bool
+    active: bool = True
 
 
 class CriterionDetail(BaseModel):

@@ -18,6 +18,11 @@ SCHEMA_PATH = BACKEND_DIR / "schemas" / "intake.schema.json"
 SYSTEM_PROMPT = """Tu es un extracteur strict de demande voyageur, jamais un médecin.
 Extrais uniquement les champs conformes au JSON Schema fourni.
 Supporte le français, anglais, espagnol, italien, portugais et l'arabe/franglais.
+Normalise language en fr/en/es/it/pt/de.
+Normalise specialty en pediatrics/general_practice/ent/dermatology/cardiology/dentist.
+Normalise les demandes pédiatriques (« pour mon enfant », « bébé »,
+« fils », « fille ») en pediatrics.
+Normalise les douleurs dentaires en dentist.
 Accepte les fautes de frappe, reformulations et abréviations.
 Ne jamais inventer de praticien, de ville, de diagnostic ou d'avis médical.
 Si une information est absente, mets la valeur à null. La sortie doit être un objet JSON.
@@ -127,16 +132,27 @@ class MistralProvider:
             country = None
 
         language = result.language
-        if language not in ("Français", "Anglais", "Portugais", "Espagnol", "Italien", "Allemand"):
-            language = None
+        language_aliases = {
+            "fr": {"fr", "français", "francais", "french"},
+            "en": {"en", "anglais", "english"},
+            "es": {"es", "espagnol", "espanol", "spanish"},
+            "it": {"it", "italien", "italiano", "italian"},
+            "pt": {"pt", "portugais", "portugues", "portuguese"},
+        }
+        language_value = str(language).lower() if language else ""
+        language = next(
+            (code for code, aliases in language_aliases.items() if language_value in aliases),
+            None,
+        )
 
         specialty = result.specialty
         valid_specialties = {
-            "Pédiatre",
-            "Médecin généraliste",
-            "ORL",
-            "Dermatologue",
-            "Cardiologue",
+            "pediatrics",
+            "general_practice",
+            "ent",
+            "dermatology",
+            "cardiology",
+            "dentist",
         }
         if specialty not in valid_specialties:
             specialty = None
@@ -145,7 +161,7 @@ class MistralProvider:
         if result.motive in motive_specialties and not specialty:
             specialty = motive_specialties[result.motive][0]
         if result.age is not None and result.age < 18:
-            specialty = "Pédiatre"
+            specialty = "pediatrics"
 
         result.location = location
         result.country = country

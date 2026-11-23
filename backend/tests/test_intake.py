@@ -23,7 +23,7 @@ def test_missing_location_and_delay_add_questions() -> None:
     assert emergency_numbers == []
     assert "location" in request.missing_fields
     assert "delay" in request.missing_fields
-    assert request.specialty == "Pédiatre"
+    assert request.specialty == "pediatrics"
 
 
 def test_emergency_resets_for_normal_follow_up() -> None:

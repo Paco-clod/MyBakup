@@ -43,10 +43,16 @@ def test_lea_scenario_top_pediatrician_after_delay_answer() -> None:
         },
     ).json()["intake"]
     assert completed["location"] == "Lisbonne"
-    assert completed["language"] == "Français"
+    assert completed["language"] == "fr"
     response = client.post("/api/match", json={"request": completed})
     assert response.status_code == 200
     body = response.json()
     assert body["results"]
-    assert body["results"][0]["praticien"]["specialty"] == "Pédiatre"
-    assert "Français" in body["results"][0]["praticien"]["languages"]
+    assert body["results"][0]["praticien"]["specialty"] in {
+        "pediatrics",
+        "Pédiatre",
+    }
+    assert any(
+        language in {"fr", "Français"}
+        for language in body["results"][0]["praticien"]["languages"]
+    )

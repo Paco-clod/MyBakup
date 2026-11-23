@@ -13,6 +13,30 @@ from app.schemas import IntakeResult
 
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
 
+LANGUAGE_ALIASES = {
+    "fr": ("francais", "french", "français", "on parle francais", "je parle francais"),
+    "en": ("anglais", "english", "we speak english"),
+    "es": ("espagnol", "espanol", "spanish", "hablamos español"),
+    "it": ("italien", "italiano", "italian"),
+    "pt": ("portugais", "portuguese", "portugues"),
+}
+
+SPECIALTY_ALIASES = {
+    "pediatrics": (
+        "pediatre",
+        "pédiatre",
+        "pour mon enfant",
+        "bebe",
+        "bébé",
+        "baby",
+        "mon fils",
+        "mon fils",
+    ),
+    "dentist": ("dentiste", "mal aux dents", "douleur dentaire", "dent"),
+    "ent": ("angine", "mal a la gorge", "sore throat", "garganta"),
+    "general_practice": ("medecin generaliste", "médecin généraliste"),
+}
+
 
 def normalize(text: str) -> str:
     """Uniformise accents et casse pour rendre les règles prévisibles."""
@@ -47,7 +71,7 @@ class MockProvider(LLMProvider):
 
         language = previous.language
         confidence: dict[str, float] = {}
-        for label, aliases in self.terms["languages"].items():
+        for label, aliases in LANGUAGE_ALIASES.items():
             if any(normalize(alias) in value for alias in aliases):
                 language = label
                 confidence["language"] = 0.9
@@ -58,6 +82,13 @@ class MockProvider(LLMProvider):
             if any(normalize(alias) in value for alias in aliases):
                 motive = label
                 confidence["motive"] = 0.85
+                break
+
+        specialty = previous.specialty
+        for code, aliases in SPECIALTY_ALIASES.items():
+            if any(normalize(alias) in value for alias in aliases):
+                specialty = code
+                confidence["specialty"] = 0.9
                 break
 
         age = previous.age
@@ -83,10 +114,9 @@ class MockProvider(LLMProvider):
                 confidence["delay"] = 0.9
                 break
 
-        specialty = previous.specialty
         mapping = load_motif_specialties()
         if age is not None and age < 18:
-            specialty = self.terms["minors_specialty"]
+            specialty = "pediatrics"
         elif motive in mapping:
             specialty = mapping[motive][0]
 

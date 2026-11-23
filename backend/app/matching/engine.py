@@ -9,6 +9,39 @@ from app.schemas import CriterionDetail, IntakeResult, MatchResult, Practitioner
 
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
 
+SPECIALTY_ALIASES = {
+    "pediatrics": {"pediatrics", "pediatre", "pédiatre", "ped"},
+    "general_practice": {"general_practice", "médecin généraliste", "medecin generaliste"},
+    "ent": {"ent", "orl"},
+    "dermatology": {"dermatology", "dermatologue"},
+    "cardiology": {"cardiology", "cardiologue"},
+    "dentist": {"dentist", "dentiste"},
+}
+
+LANGUAGE_ALIASES = {
+    "fr": {"fr", "français", "francais", "french"},
+    "en": {"en", "anglais", "english"},
+    "es": {"es", "espagnol", "espanol", "spanish"},
+    "it": {"it", "italien", "italiano", "italian"},
+    "pt": {"pt", "portugais", "portuguese", "portugues"},
+}
+
+
+def normalize_specialty(value: str) -> str:
+    normalized = value.strip().lower()
+    for code, aliases in SPECIALTY_ALIASES.items():
+        if normalized in aliases:
+            return code
+    return normalized
+
+
+def normalize_language(value: str) -> str:
+    normalized = value.strip().lower()
+    for code, aliases in LANGUAGE_ALIASES.items():
+        if normalized in aliases:
+            return code
+    return normalized
+
 
 def haversine_km(
     latitude_a: float,
@@ -43,12 +76,14 @@ class MatchingEngine:
         practitioners: list[Practitioner],
         city_coordinates: tuple[float, float],
     ) -> tuple[list[MatchResult], bool]:
-        """Retourne les résultats triés et indique si une relaxation a été appliquée."""
+        """Filtre strictement, puis classe; signale les élargissements autorisés."""
         candidates = self._filter(request, practitioners)
         expanded = False
         if not candidates and request.language:
-            expanded = True
-            candidates = self._filter(request.model_copy(update={"language": None}), practitioners)
+            no_language = self._filter(request.model_copy(update={"language": None}), practitioners)
+            if no_language:
+                expanded = True
+                candidates = no_language
 
         results = [
             self._score(request, practitioner, city_coordinates)
@@ -63,12 +98,44 @@ class MatchingEngine:
         practitioners: list[Practitioner],
     ) -> list[Practitioner]:
         candidates = practitioners
+        if self.filters.get("require_active", True):
+            candidates = [
+                practitioner
+                for practitioner in candidates
+                if getattr(practitioner, "active", True)
+            ]
         if self.filters["match_country"] and request.country:
             candidates = [
                 practitioner
                 for practitioner in candidates
                 if practitioner.country == request.country
             ]
+        if self.filters.get("match_city", True) and request.location:
+            candidates = [
+                practitioner
+                for practitioner in candidates
+                if practitioner.city == request.location
+            ]
+        if self.filters.get("strict_specialty", True) and request.specialty:
+            requested = normalize_specialty(request.specialty)
+            exact = [
+                practitioner
+                for practitioner in candidates
+                if normalize_specialty(practitioner.specialty) == requested
+            ]
+            if exact:
+                candidates = exact
+            elif (
+                requested in {"pediatrics", "general_practice"}
+                and self.filters.get("allow_general_practice_fallback", True)
+            ):
+                candidates = [
+                    practitioner
+                    for practitioner in candidates
+                    if normalize_specialty(practitioner.specialty) == "general_practice"
+                ]
+            else:
+                candidates = []
         if self.filters["require_today_for_urgent"] and request.delay == "Urgent (moins de 5 h)":
             candidates = [
                 practitioner for practitioner in candidates if practitioner.availableToday
@@ -77,7 +144,11 @@ class MatchingEngine:
             candidates = [
                 practitioner
                 for practitioner in candidates
-                if request.language in practitioner.languages
+                if normalize_language(request.language)
+                in {
+                    normalize_language(language)
+                    for language in practitioner.languages
+                }
             ]
         return candidates
 
@@ -89,7 +160,12 @@ class MatchingEngine:
     ) -> MatchResult:
         details: dict[str, CriterionDetail] = {}
 
-        language_match = bool(request.language and request.language in practitioner.languages)
+        requested_language = normalize_language(request.language) if request.language else ""
+        declared_languages = {
+            normalize_language(language)
+            for language in practitioner.languages
+        }
+        language_match = bool(requested_language and requested_language in declared_languages)
         language_points = self.weights["language"] if language_match else 0.0
         details["language"] = CriterionDetail(
             points=language_points,
@@ -101,13 +177,28 @@ class MatchingEngine:
             ),
         )
 
-        specialty_match = bool(request.specialty and request.specialty == practitioner.specialty)
+        requested_specialty = normalize_specialty(request.specialty) if request.specialty else ""
+        practitioner_specialty = normalize_specialty(practitioner.specialty)
+        specialty_match = bool(
+            requested_specialty
+            and requested_specialty == practitioner_specialty
+        )
+        general_fallback = bool(
+            requested_specialty == "pediatrics"
+            and practitioner_specialty == "general_practice"
+        )
         specialty_points = self.weights["specialty"] if specialty_match else 0.0
+        if general_fallback:
+            specialty_points = self.weights["specialty"] * 0.4
         details["specialty"] = CriterionDetail(
             points=specialty_points,
             weight=self.weights["specialty"],
             explanation=(
-                f"Spécialité correspondante : {practitioner.specialty}"
+                (
+                    "Repli généraliste explicite : médecin généraliste"
+                    if general_fallback
+                    else f"Spécialité correspondante : {practitioner.specialty}"
+                )
                 if specialty_match
                 else "Spécialité non correspondante"
             ),
@@ -135,14 +226,14 @@ class MatchingEngine:
             practitioner.longitude,
         )
         if distance <= 5:
-            distance_points = self.weights["distance"]
+            distance_points = self.weights["location"]
         elif distance <= 15:
-            distance_points = self.weights["distance"] * 0.5
+            distance_points = self.weights["location"] * 0.5
         else:
             distance_points = 0.0
-        details["distance"] = CriterionDetail(
+        details["location"] = CriterionDetail(
             points=distance_points,
-            weight=self.weights["distance"],
+            weight=self.weights["location"],
             explanation=f"{distance:.1f} km du lieu demandé",
         )
 

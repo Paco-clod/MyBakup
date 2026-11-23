@@ -26,6 +26,7 @@ def load_practitioners() -> list[Practitioner]:
                 availability=row["availability"],
                 experienceYears=int(row["experienceYears"]),
                 availableToday=row["availableToday"].lower() == "true",
+                active=row.get("active", "true").lower() == "true",
             )
             for row in rows
         ]

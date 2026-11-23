@@ -25,7 +25,14 @@ def main() -> None:
         "Londres": 6,
         "Porto": 4,
     }
-    specialties = ["Pédiatre", "Médecin généraliste", "ORL", "Dermatologue", "Cardiologue"]
+    specialties = [
+        "pediatrics",
+        "general_practice",
+        "ent",
+        "dermatology",
+        "cardiology",
+        "dentist",
+    ]
     language_sets = [
         ["Français", "Portugais", "Anglais"],
         ["Portugais", "Anglais"],
@@ -39,7 +46,7 @@ def main() -> None:
         {
             "id": "pt-1",
             "name": "Dr. Sofia Martins",
-            "specialty": "Pédiatre",
+            "specialty": "pediatrics",
             "languages": "Français|Portugais|Anglais",
             "city": "Lisbonne",
             "country": "Portugal",
@@ -49,11 +56,12 @@ def main() -> None:
             "availability": "Aujourd'hui",
             "experienceYears": 14,
             "availableToday": "true",
+            "active": "true",
         },
         {
             "id": "pt-2",
             "name": "Dr. Miguel Rocha",
-            "specialty": "Pédiatre",
+            "specialty": "pediatrics",
             "languages": "Portugais|Anglais",
             "city": "Lisbonne",
             "country": "Portugal",
@@ -63,11 +71,12 @@ def main() -> None:
             "availability": "Demain",
             "experienceYears": 18,
             "availableToday": "false",
+            "active": "true",
         },
         {
             "id": "pt-3",
             "name": "Dr. Léa Bernard",
-            "specialty": "Médecin généraliste",
+            "specialty": "general_practice",
             "languages": "Français|Anglais|Portugais",
             "city": "Lisbonne",
             "country": "Portugal",
@@ -77,6 +86,7 @@ def main() -> None:
             "availability": "Aujourd'hui",
             "experienceYears": 9,
             "availableToday": "true",
+            "active": "true",
         },
     ]
 
@@ -102,6 +112,7 @@ def main() -> None:
                     "availability": "Aujourd'hui" if available else "Demain",
                     "experienceYears": random.randint(3, 25),
                     "availableToday": str(available).lower(),
+                    "active": "true",
                 }
             )
 
@@ -118,6 +129,7 @@ def main() -> None:
         "availability",
         "experienceYears",
         "availableToday",
+        "active",
     ]
     with output.open("w", encoding="utf-8", newline="") as target:
         writer = csv.DictWriter(target, fieldnames=fieldnames)

@@ -1,3 +1,10 @@
 # Filtres éliminatoires configurables ; hypothèses à valider avec MyBakup.
 match_country: true
+match_city: true
+require_active: true
+strict_specialty: true
+allow_general_practice_fallback: true
+first_recourse_specialties:
+  - pediatrics
+  - general_practice
 require_today_for_urgent: false

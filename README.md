@@ -24,3 +24,7 @@ npm test
 - `GET /api/practitioners`
 
 Toutes les données patients et praticiens utilisées sont fictives. Aucune donnée n'est envoyée à un service externe.
+
+## Documentation technique
+
+- [Dossier technique AI Matching](docs/DOSSIER_TECHNIQUE_IA_MATCHING.md)

@@ -1,6 +1,6 @@
-# Hypothèses de pondération à valider avec MyBakup ; total maximal = 100.
-language: 30
+# Pondération équilibrée sur 100 points - à valider avec MyBakup.
+language: 45
 specialty: 25
-availability: 20
-distance: 15
-experience: 10
+availability: 15
+location: 10
+experience: 5

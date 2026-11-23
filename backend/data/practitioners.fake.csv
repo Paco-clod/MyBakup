@@ -1,81 +1,81 @@
-id,name,specialty,languages,city,country,address,latitude,longitude,availability,experienceYears,availableToday
-pt-1,Dr. Sofia Martins,Pédiatre,Français|Portugais|Anglais,Lisbonne,Portugal,"Rua da Esperança, 12",38.728,-9.148,Aujourd'hui,14,true
-pt-2,Dr. Miguel Rocha,Pédiatre,Portugais|Anglais,Lisbonne,Portugal,"Avenida de Roma, 40",38.7443,-9.1356,Demain,18,false
-pt-3,Dr. Léa Bernard,Médecin généraliste,Français|Anglais|Portugais,Lisbonne,Portugal,"Praça das Flores, 8",38.7169,-9.1496,Aujourd'hui,9,true
-li-4,Dr. Fictif li-4,Médecin généraliste,Portugais|Anglais,Lisbonne,Portugal,Adresse fictive li-4,38.733454,-9.186799,Demain,6,false
-li-5,Dr. Fictif li-5,Dermatologue,Français|Portugais|Anglais,Lisbonne,Portugal,Adresse fictive li-5,38.736436,-9.100082,Demain,3,false
-li-6,Dr. Fictif li-6,Cardiologue,Portugais|Anglais,Lisbonne,Portugal,Adresse fictive li-6,38.689796,-9.166034,Aujourd'hui,25,true
-li-7,Dr. Fictif li-7,Cardiologue,Français|Anglais|Portugais,Lisbonne,Portugal,Adresse fictive li-7,38.734291,-9.134806,Demain,3,false
-li-8,Dr. Fictif li-8,ORL,Portugais|Anglais,Lisbonne,Portugal,Adresse fictive li-8,38.743005,-9.173334,Aujourd'hui,9,true
-li-9,Dr. Fictif li-9,Pédiatre,Français|Anglais|Portugais,Lisbonne,Portugal,Adresse fictive li-9,38.758877,-9.155641,Demain,14,false
-li-10,Dr. Fictif li-10,Cardiologue,Français|Portugais|Anglais,Lisbonne,Portugal,Adresse fictive li-10,38.730598,-9.108587,Aujourd'hui,15,true
-li-11,Dr. Fictif li-11,ORL,Italien|Anglais,Lisbonne,Portugal,Adresse fictive li-11,38.688604,-9.159982,Aujourd'hui,9,true
-li-12,Dr. Fictif li-12,ORL,Français|Portugais|Anglais,Lisbonne,Portugal,Adresse fictive li-12,38.738666,-9.184718,Demain,10,false
-li-13,Dr. Fictif li-13,ORL,Portugais|Anglais,Lisbonne,Portugal,Adresse fictive li-13,38.751619,-9.151287,Aujourd'hui,14,true
-li-14,Dr. Fictif li-14,Pédiatre,Italien|Anglais,Lisbonne,Portugal,Adresse fictive li-14,38.710722,-9.122282,Aujourd'hui,23,true
-li-15,Dr. Fictif li-15,Dermatologue,Français|Anglais|Portugais,Lisbonne,Portugal,Adresse fictive li-15,38.695991,-9.116387,Demain,23,false
-li-16,Dr. Fictif li-16,Pédiatre,Portugais|Anglais,Lisbonne,Portugal,Adresse fictive li-16,38.737353,-9.167338,Demain,4,false
-li-17,Dr. Fictif li-17,Cardiologue,Allemand|Anglais,Lisbonne,Portugal,Adresse fictive li-17,38.746704,-9.149184,Demain,13,false
-li-18,Dr. Fictif li-18,Dermatologue,Portugais|Anglais,Lisbonne,Portugal,Adresse fictive li-18,38.69931,-9.139377,Aujourd'hui,11,true
-li-19,Dr. Fictif li-19,Cardiologue,Anglais|Espagnol,Lisbonne,Portugal,Adresse fictive li-19,38.69347,-9.114801,Aujourd'hui,21,true
-li-20,Dr. Fictif li-20,Cardiologue,Anglais|Espagnol,Lisbonne,Portugal,Adresse fictive li-20,38.714252,-9.167368,Aujourd'hui,5,true
-pa-1,Dr. Fictif pa-1,Médecin généraliste,Allemand|Anglais,Paris,France,Adresse fictive pa-1,48.877063,2.38831,Demain,16,false
-pa-2,Dr. Fictif pa-2,Dermatologue,Italien|Anglais,Paris,France,Adresse fictive pa-2,48.864313,2.340677,Aujourd'hui,11,true
-pa-3,Dr. Fictif pa-3,Pédiatre,Allemand|Anglais,Paris,France,Adresse fictive pa-3,48.894286,2.388278,Demain,20,false
-pa-4,Dr. Fictif pa-4,ORL,Anglais|Espagnol,Paris,France,Adresse fictive pa-4,48.87667,2.37906,Demain,8,false
-pa-5,Dr. Fictif pa-5,ORL,Italien|Anglais,Paris,France,Adresse fictive pa-5,48.852898,2.397582,Aujourd'hui,8,true
-pa-6,Dr. Fictif pa-6,Cardiologue,Italien|Anglais,Paris,France,Adresse fictive pa-6,48.857215,2.312841,Aujourd'hui,9,true
-pa-7,Dr. Fictif pa-7,Cardiologue,Français|Portugais|Anglais,Paris,France,Adresse fictive pa-7,48.828827,2.378451,Aujourd'hui,22,true
-pa-8,Dr. Fictif pa-8,ORL,Portugais|Anglais,Paris,France,Adresse fictive pa-8,48.842532,2.304148,Aujourd'hui,4,true
-pa-9,Dr. Fictif pa-9,Dermatologue,Français|Portugais|Anglais,Paris,France,Adresse fictive pa-9,48.83587,2.358936,Demain,20,false
-pa-10,Dr. Fictif pa-10,Cardiologue,Portugais|Anglais,Paris,France,Adresse fictive pa-10,48.877867,2.315039,Aujourd'hui,11,true
-pa-11,Dr. Fictif pa-11,Cardiologue,Allemand|Anglais,Paris,France,Adresse fictive pa-11,48.858814,2.362859,Aujourd'hui,25,true
-pa-12,Dr. Fictif pa-12,ORL,Anglais|Espagnol,Paris,France,Adresse fictive pa-12,48.832692,2.333372,Aujourd'hui,19,true
-pa-13,Dr. Fictif pa-13,Pédiatre,Italien|Anglais,Paris,France,Adresse fictive pa-13,48.852719,2.326991,Demain,20,false
-pa-14,Dr. Fictif pa-14,Pédiatre,Portugais|Anglais,Paris,France,Adresse fictive pa-14,48.835009,2.324222,Demain,5,false
-pa-15,Dr. Fictif pa-15,Médecin généraliste,Français|Anglais|Portugais,Paris,France,Adresse fictive pa-15,48.889034,2.388164,Demain,24,false
-ba-1,Dr. Fictif ba-1,Cardiologue,Italien|Anglais,Barcelone,Espagne,Adresse fictive ba-1,41.386233,2.172523,Aujourd'hui,18,true
-ba-2,Dr. Fictif ba-2,Pédiatre,Français|Portugais|Anglais,Barcelone,Espagne,Adresse fictive ba-2,41.36684,2.165897,Aujourd'hui,24,true
-ba-3,Dr. Fictif ba-3,Pédiatre,Allemand|Anglais,Barcelone,Espagne,Adresse fictive ba-3,41.381884,2.160958,Aujourd'hui,23,true
-ba-4,Dr. Fictif ba-4,ORL,Français|Portugais|Anglais,Barcelone,Espagne,Adresse fictive ba-4,41.426133,2.128442,Aujourd'hui,10,true
-ba-5,Dr. Fictif ba-5,Médecin généraliste,Français|Anglais|Portugais,Barcelone,Espagne,Adresse fictive ba-5,41.362727,2.172229,Demain,17,false
-ba-6,Dr. Fictif ba-6,Cardiologue,Français|Portugais|Anglais,Barcelone,Espagne,Adresse fictive ba-6,41.367385,2.210927,Aujourd'hui,4,true
-ba-7,Dr. Fictif ba-7,Pédiatre,Portugais|Anglais,Barcelone,Espagne,Adresse fictive ba-7,41.399572,2.172659,Demain,8,false
-ba-8,Dr. Fictif ba-8,Pédiatre,Portugais|Anglais,Barcelone,Espagne,Adresse fictive ba-8,41.379913,2.166736,Aujourd'hui,15,true
-ba-9,Dr. Fictif ba-9,Dermatologue,Français|Anglais|Portugais,Barcelone,Espagne,Adresse fictive ba-9,41.347572,2.157642,Aujourd'hui,16,true
-ba-10,Dr. Fictif ba-10,Dermatologue,Portugais|Anglais,Barcelone,Espagne,Adresse fictive ba-10,41.403127,2.191651,Aujourd'hui,9,true
-ro-1,Dr. Fictif ro-1,Cardiologue,Français|Portugais|Anglais,Rome,Italie,Adresse fictive ro-1,41.886537,12.543271,Aujourd'hui,13,true
-ro-2,Dr. Fictif ro-2,Cardiologue,Portugais|Anglais,Rome,Italie,Adresse fictive ro-2,41.867373,12.504818,Aujourd'hui,4,true
-ro-3,Dr. Fictif ro-3,Cardiologue,Français|Portugais|Anglais,Rome,Italie,Adresse fictive ro-3,41.939662,12.454411,Demain,24,false
-ro-4,Dr. Fictif ro-4,Cardiologue,Portugais|Anglais,Rome,Italie,Adresse fictive ro-4,41.931746,12.486778,Aujourd'hui,21,true
-ro-5,Dr. Fictif ro-5,Cardiologue,Italien|Anglais,Rome,Italie,Adresse fictive ro-5,41.910362,12.508338,Aujourd'hui,19,true
-ro-6,Dr. Fictif ro-6,ORL,Portugais|Anglais,Rome,Italie,Adresse fictive ro-6,41.88811,12.472477,Aujourd'hui,11,true
-ro-7,Dr. Fictif ro-7,ORL,Français|Portugais|Anglais,Rome,Italie,Adresse fictive ro-7,41.894463,12.513569,Demain,3,false
-ro-8,Dr. Fictif ro-8,Pédiatre,Italien|Anglais,Rome,Italie,Adresse fictive ro-8,41.899463,12.546245,Aujourd'hui,9,true
-ro-9,Dr. Fictif ro-9,Pédiatre,Portugais|Anglais,Rome,Italie,Adresse fictive ro-9,41.903271,12.459646,Demain,14,false
-ro-10,Dr. Fictif ro-10,ORL,Italien|Anglais,Rome,Italie,Adresse fictive ro-10,41.885599,12.490218,Aujourd'hui,23,true
-ma-1,Dr. Fictif ma-1,Pédiatre,Portugais|Anglais,Madrid,Espagne,Adresse fictive ma-1,40.419115,-3.687014,Aujourd'hui,11,true
-ma-2,Dr. Fictif ma-2,ORL,Français|Anglais|Portugais,Madrid,Espagne,Adresse fictive ma-2,40.386034,-3.743096,Aujourd'hui,22,true
-ma-3,Dr. Fictif ma-3,ORL,Italien|Anglais,Madrid,Espagne,Adresse fictive ma-3,40.39365,-3.719512,Aujourd'hui,18,true
-ma-4,Dr. Fictif ma-4,Dermatologue,Français|Anglais|Portugais,Madrid,Espagne,Adresse fictive ma-4,40.39689,-3.662984,Demain,4,false
-ma-5,Dr. Fictif ma-5,ORL,Portugais|Anglais,Madrid,Espagne,Adresse fictive ma-5,40.377084,-3.676688,Aujourd'hui,17,true
-ma-6,Dr. Fictif ma-6,Pédiatre,Allemand|Anglais,Madrid,Espagne,Adresse fictive ma-6,40.420934,-3.711031,Demain,7,false
-ma-7,Dr. Fictif ma-7,Médecin généraliste,Anglais|Espagnol,Madrid,Espagne,Adresse fictive ma-7,40.420447,-3.67034,Aujourd'hui,7,true
-ma-8,Dr. Fictif ma-8,Pédiatre,Français|Anglais|Portugais,Madrid,Espagne,Adresse fictive ma-8,40.380146,-3.717335,Aujourd'hui,9,true
-be-1,Dr. Fictif be-1,Cardiologue,Anglais|Espagnol,Berlin,Allemagne,Adresse fictive be-1,52.534565,13.421693,Aujourd'hui,22,true
-be-2,Dr. Fictif be-2,Médecin généraliste,Portugais|Anglais,Berlin,Allemagne,Adresse fictive be-2,52.539958,13.447576,Demain,16,false
-be-3,Dr. Fictif be-3,Dermatologue,Allemand|Anglais,Berlin,Allemagne,Adresse fictive be-3,52.481983,13.428656,Demain,10,false
-be-4,Dr. Fictif be-4,Pédiatre,Anglais|Espagnol,Berlin,Allemagne,Adresse fictive be-4,52.501344,13.433737,Demain,10,false
-be-5,Dr. Fictif be-5,Médecin généraliste,Portugais|Anglais,Berlin,Allemagne,Adresse fictive be-5,52.495966,13.446845,Demain,3,false
-be-6,Dr. Fictif be-6,Pédiatre,Français|Anglais|Portugais,Berlin,Allemagne,Adresse fictive be-6,52.532803,13.394847,Demain,14,false
-be-7,Dr. Fictif be-7,Cardiologue,Français|Anglais|Portugais,Berlin,Allemagne,Adresse fictive be-7,52.531319,13.394968,Aujourd'hui,3,true
-lo-1,Dr. Fictif lo-1,ORL,Français|Portugais|Anglais,Londres,Royaume-Uni,Adresse fictive lo-1,51.476627,-0.08076,Demain,6,false
-lo-2,Dr. Fictif lo-2,Dermatologue,Italien|Anglais,Londres,Royaume-Uni,Adresse fictive lo-2,51.515126,-0.143231,Aujourd'hui,19,true
-lo-3,Dr. Fictif lo-3,Pédiatre,Allemand|Anglais,Londres,Royaume-Uni,Adresse fictive lo-3,51.476652,-0.08785,Demain,16,false
-lo-4,Dr. Fictif lo-4,Médecin généraliste,Français|Anglais|Portugais,Londres,Royaume-Uni,Adresse fictive lo-4,51.467535,-0.085242,Aujourd'hui,16,true
-lo-5,Dr. Fictif lo-5,ORL,Allemand|Anglais,Londres,Royaume-Uni,Adresse fictive lo-5,51.472998,-0.111376,Demain,6,false
-lo-6,Dr. Fictif lo-6,Dermatologue,Français|Anglais|Portugais,Londres,Royaume-Uni,Adresse fictive lo-6,51.52498,-0.147768,Demain,15,false
-po-1,Dr. Fictif po-1,Dermatologue,Allemand|Anglais,Porto,Portugal,Adresse fictive po-1,41.173677,-8.623659,Demain,8,false
-po-2,Dr. Fictif po-2,Pédiatre,Français|Anglais|Portugais,Porto,Portugal,Adresse fictive po-2,41.167141,-8.649005,Aujourd'hui,12,true
-po-3,Dr. Fictif po-3,ORL,Anglais|Espagnol,Porto,Portugal,Adresse fictive po-3,41.134715,-8.600524,Aujourd'hui,17,true
-po-4,Dr. Fictif po-4,Médecin généraliste,Allemand|Anglais,Porto,Portugal,Adresse fictive po-4,41.153273,-8.65773,Aujourd'hui,5,true
+id,name,specialty,languages,city,country,address,latitude,longitude,availability,experienceYears,availableToday,active
+pt-1,Dr. Sofia Martins,pediatrics,Français|Portugais|Anglais,Lisbonne,Portugal,"Rua da Esperança, 12",38.728,-9.148,Aujourd'hui,14,true,true
+pt-2,Dr. Miguel Rocha,pediatrics,Portugais|Anglais,Lisbonne,Portugal,"Avenida de Roma, 40",38.7443,-9.1356,Demain,18,false,true
+pt-3,Dr. Léa Bernard,general_practice,Français|Anglais|Portugais,Lisbonne,Portugal,"Praça das Flores, 8",38.7169,-9.1496,Aujourd'hui,9,true,true
+li-4,Dr. Fictif li-4,general_practice,Portugais|Anglais,Lisbonne,Portugal,Adresse fictive li-4,38.733454,-9.186799,Demain,6,false,true
+li-5,Dr. Fictif li-5,dermatology,Français|Portugais|Anglais,Lisbonne,Portugal,Adresse fictive li-5,38.736436,-9.100082,Demain,3,false,true
+li-6,Dr. Fictif li-6,cardiology,Portugais|Anglais,Lisbonne,Portugal,Adresse fictive li-6,38.689796,-9.166034,Aujourd'hui,25,true,true
+li-7,Dr. Fictif li-7,cardiology,Français|Anglais|Portugais,Lisbonne,Portugal,Adresse fictive li-7,38.734291,-9.134806,Demain,3,false,true
+li-8,Dr. Fictif li-8,ent,Portugais|Anglais,Lisbonne,Portugal,Adresse fictive li-8,38.743005,-9.173334,Aujourd'hui,9,true,true
+li-9,Dr. Fictif li-9,pediatrics,Français|Anglais|Portugais,Lisbonne,Portugal,Adresse fictive li-9,38.758877,-9.155641,Demain,14,false,true
+li-10,Dr. Fictif li-10,cardiology,Français|Portugais|Anglais,Lisbonne,Portugal,Adresse fictive li-10,38.730598,-9.108587,Aujourd'hui,15,true,true
+li-11,Dr. Fictif li-11,ent,Italien|Anglais,Lisbonne,Portugal,Adresse fictive li-11,38.688604,-9.159982,Aujourd'hui,9,true,true
+li-12,Dr. Fictif li-12,ent,Français|Portugais|Anglais,Lisbonne,Portugal,Adresse fictive li-12,38.738666,-9.184718,Demain,10,false,true
+li-13,Dr. Fictif li-13,ent,Portugais|Anglais,Lisbonne,Portugal,Adresse fictive li-13,38.751619,-9.151287,Aujourd'hui,14,true,true
+li-14,Dr. Fictif li-14,dentist,Allemand|Anglais,Lisbonne,Portugal,Adresse fictive li-14,38.710722,-9.122282,Aujourd'hui,5,true,true
+li-15,Dr. Fictif li-15,general_practice,Anglais|Espagnol,Lisbonne,Portugal,Adresse fictive li-15,38.73103,-9.172186,Aujourd'hui,15,true,true
+li-16,Dr. Fictif li-16,general_practice,Allemand|Anglais,Lisbonne,Portugal,Adresse fictive li-16,38.703896,-9.096761,Aujourd'hui,13,true,true
+li-17,Dr. Fictif li-17,pediatrics,Français|Anglais|Portugais,Lisbonne,Portugal,Adresse fictive li-17,38.749728,-9.1117,Demain,15,false,true
+li-18,Dr. Fictif li-18,dentist,Français|Anglais|Portugais,Lisbonne,Portugal,Adresse fictive li-18,38.703719,-9.168202,Aujourd'hui,9,true,true
+li-19,Dr. Fictif li-19,dermatology,Portugais|Anglais,Lisbonne,Portugal,Adresse fictive li-19,38.734735,-9.149737,Aujourd'hui,11,true,true
+li-20,Dr. Fictif li-20,dentist,Italien|Anglais,Lisbonne,Portugal,Adresse fictive li-20,38.69347,-9.114801,Aujourd'hui,16,true,true
+pa-1,Dr. Fictif pa-1,general_practice,Italien|Anglais,Paris,France,Adresse fictive pa-1,48.888426,2.34214,Demain,18,false,true
+pa-2,Dr. Fictif pa-2,dentist,Portugais|Anglais,Paris,France,Adresse fictive pa-2,48.823873,2.306912,Demain,24,false,true
+pa-3,Dr. Fictif pa-3,dermatology,Italien|Anglais,Paris,France,Adresse fictive pa-3,48.850373,2.308553,Aujourd'hui,11,true,true
+pa-4,Dr. Fictif pa-4,dentist,Français|Portugais|Anglais,Paris,France,Adresse fictive pa-4,48.894286,2.388278,Demain,24,false,true
+pa-5,Dr. Fictif pa-5,ent,Français|Portugais|Anglais,Paris,France,Adresse fictive pa-5,48.887383,2.377288,Aujourd'hui,12,true,true
+pa-6,Dr. Fictif pa-6,dentist,Français|Anglais|Portugais,Paris,France,Adresse fictive pa-6,48.851381,2.347572,Aujourd'hui,19,true,true
+pa-7,Dr. Fictif pa-7,dentist,Français|Anglais|Portugais,Paris,France,Adresse fictive pa-7,48.877557,2.352968,Demain,23,false,true
+pa-8,Dr. Fictif pa-8,general_practice,Italien|Anglais,Paris,France,Adresse fictive pa-8,48.857213,2.322091,Aujourd'hui,19,true,true
+pa-9,Dr. Fictif pa-9,pediatrics,Français|Anglais|Portugais,Paris,France,Adresse fictive pa-9,48.890079,2.362094,Aujourd'hui,12,true,true
+pa-10,Dr. Fictif pa-10,pediatrics,Français|Portugais|Anglais,Paris,France,Adresse fictive pa-10,48.835756,2.326287,Aujourd'hui,18,true,true
+pa-11,Dr. Fictif pa-11,general_practice,Portugais|Anglais,Paris,France,Adresse fictive pa-11,48.881882,2.399998,Aujourd'hui,24,true,true
+pa-12,Dr. Fictif pa-12,cardiology,Anglais|Espagnol,Paris,France,Adresse fictive pa-12,48.854623,2.35718,Demain,9,false,true
+pa-13,Dr. Fictif pa-13,dentist,Français|Anglais|Portugais,Paris,France,Adresse fictive pa-13,48.890913,2.377727,Aujourd'hui,15,true,true
+pa-14,Dr. Fictif pa-14,cardiology,Anglais|Espagnol,Paris,France,Adresse fictive pa-14,48.896212,2.367188,Aujourd'hui,6,true,true
+pa-15,Dr. Fictif pa-15,cardiology,Portugais|Anglais,Paris,France,Adresse fictive pa-15,48.836432,2.308603,Demain,21,false,true
+ba-1,Dr. Fictif ba-1,general_practice,Français|Portugais|Anglais,Barcelone,Espagne,Adresse fictive ba-1,41.365017,2.125699,Aujourd'hui,4,true,true
+ba-2,Dr. Fictif ba-2,dentist,Anglais|Espagnol,Barcelone,Espagne,Adresse fictive ba-2,41.416171,2.125686,Demain,9,false,true
+ba-3,Dr. Fictif ba-3,cardiology,Anglais|Espagnol,Barcelone,Espagne,Adresse fictive ba-3,41.390539,2.190935,Aujourd'hui,10,true,true
+ba-4,Dr. Fictif ba-4,pediatrics,Allemand|Anglais,Barcelone,Espagne,Adresse fictive ba-4,41.41017,2.19935,Demain,16,false,true
+ba-5,Dr. Fictif ba-5,pediatrics,Allemand|Anglais,Barcelone,Espagne,Adresse fictive ba-5,41.375744,2.15971,Aujourd'hui,23,true,true
+ba-6,Dr. Fictif ba-6,ent,Français|Portugais|Anglais,Barcelone,Espagne,Adresse fictive ba-6,41.426133,2.128442,Aujourd'hui,10,true,true
+ba-7,Dr. Fictif ba-7,general_practice,Français|Anglais|Portugais,Barcelone,Espagne,Adresse fictive ba-7,41.362727,2.172229,Demain,17,false,true
+ba-8,Dr. Fictif ba-8,cardiology,Français|Portugais|Anglais,Barcelone,Espagne,Adresse fictive ba-8,41.367385,2.210927,Aujourd'hui,4,true,true
+ba-9,Dr. Fictif ba-9,pediatrics,Portugais|Anglais,Barcelone,Espagne,Adresse fictive ba-9,41.399572,2.172659,Demain,8,false,true
+ba-10,Dr. Fictif ba-10,pediatrics,Portugais|Anglais,Barcelone,Espagne,Adresse fictive ba-10,41.379913,2.166736,Aujourd'hui,15,true,true
+ro-1,Dr. Fictif ro-1,dermatology,Français|Anglais|Portugais,Rome,Italie,Adresse fictive ro-1,41.862972,12.485442,Aujourd'hui,16,true,true
+ro-2,Dr. Fictif ro-2,dentist,Allemand|Anglais,Rome,Italie,Adresse fictive ro-2,41.918527,12.519451,Aujourd'hui,18,true,true
+ro-3,Dr. Fictif ro-3,cardiology,Allemand|Anglais,Rome,Italie,Adresse fictive ro-3,41.875184,12.476071,Aujourd'hui,20,true,true
+ro-4,Dr. Fictif ro-4,dermatology,Italien|Anglais,Rome,Italie,Adresse fictive ro-4,41.867677,12.47776,Demain,19,false,true
+ro-5,Dr. Fictif ro-5,general_practice,Français|Portugais|Anglais,Rome,Italie,Adresse fictive ro-5,41.875395,12.542478,Demain,22,false,true
+ro-6,Dr. Fictif ro-6,cardiology,Portugais|Anglais,Rome,Italie,Adresse fictive ro-6,41.868237,12.532582,Aujourd'hui,21,true,true
+ro-7,Dr. Fictif ro-7,cardiology,Italien|Anglais,Rome,Italie,Adresse fictive ro-7,41.910362,12.508338,Aujourd'hui,19,true,true
+ro-8,Dr. Fictif ro-8,ent,Portugais|Anglais,Rome,Italie,Adresse fictive ro-8,41.88811,12.472477,Aujourd'hui,11,true,true
+ro-9,Dr. Fictif ro-9,ent,Français|Portugais|Anglais,Rome,Italie,Adresse fictive ro-9,41.894463,12.513569,Demain,3,false,true
+ro-10,Dr. Fictif ro-10,pediatrics,Italien|Anglais,Rome,Italie,Adresse fictive ro-10,41.899463,12.546245,Aujourd'hui,9,true,true
+ma-1,Dr. Fictif ma-1,pediatrics,Portugais|Anglais,Madrid,Espagne,Adresse fictive ma-1,40.417271,-3.740554,Demain,14,false,true
+ma-2,Dr. Fictif ma-2,ent,Italien|Anglais,Madrid,Espagne,Adresse fictive ma-2,40.399599,-3.709982,Aujourd'hui,23,true,true
+ma-3,Dr. Fictif ma-3,dentist,Français|Portugais|Anglais,Madrid,Espagne,Adresse fictive ma-3,40.419115,-3.687014,Aujourd'hui,7,true,true
+ma-4,Dr. Fictif ma-4,general_practice,Français|Anglais|Portugais,Madrid,Espagne,Adresse fictive ma-4,40.397957,-3.664829,Aujourd'hui,12,true,true
+ma-5,Dr. Fictif ma-5,dentist,Français|Anglais|Portugais,Madrid,Espagne,Adresse fictive ma-5,40.425186,-3.682039,Demain,19,false,true
+ma-6,Dr. Fictif ma-6,pediatrics,Allemand|Anglais,Madrid,Espagne,Adresse fictive ma-6,40.415883,-3.663266,Aujourd'hui,16,true,true
+ma-7,Dr. Fictif ma-7,general_practice,Allemand|Anglais,Madrid,Espagne,Adresse fictive ma-7,40.443148,-3.749391,Demain,11,false,true
+ma-8,Dr. Fictif ma-8,cardiology,Français|Portugais|Anglais,Madrid,Espagne,Adresse fictive ma-8,40.389727,-3.709616,Aujourd'hui,6,true,true
+be-1,Dr. Fictif be-1,cardiology,Français|Portugais|Anglais,Berlin,Allemagne,Adresse fictive be-1,52.48602,13.443311,Aujourd'hui,14,true,true
+be-2,Dr. Fictif be-2,ent,Français|Anglais|Portugais,Berlin,Allemagne,Adresse fictive be-2,52.526601,13.369809,Demain,4,false,true
+be-3,Dr. Fictif be-3,pediatrics,Français|Anglais|Portugais,Berlin,Allemagne,Adresse fictive be-3,52.551914,13.376008,Demain,20,false,true
+be-4,Dr. Fictif be-4,general_practice,Portugais|Anglais,Berlin,Allemagne,Adresse fictive be-4,52.550731,13.395638,Aujourd'hui,8,true,true
+be-5,Dr. Fictif be-5,pediatrics,Portugais|Anglais,Berlin,Allemagne,Adresse fictive be-5,52.558096,13.436077,Aujourd'hui,13,true,true
+be-6,Dr. Fictif be-6,dentist,Portugais|Anglais,Berlin,Allemagne,Adresse fictive be-6,52.542591,13.396171,Aujourd'hui,11,true,true
+be-7,Dr. Fictif be-7,pediatrics,Anglais|Espagnol,Berlin,Allemagne,Adresse fictive be-7,52.492736,13.425128,Aujourd'hui,10,true,true
+lo-1,Dr. Fictif lo-1,general_practice,Portugais|Anglais,Londres,Royaume-Uni,Adresse fictive lo-1,51.483366,-0.085955,Demain,3,false,true
+lo-2,Dr. Fictif lo-2,pediatrics,Français|Anglais|Portugais,Londres,Royaume-Uni,Adresse fictive lo-2,51.520203,-0.137953,Demain,14,false,true
+lo-3,Dr. Fictif lo-3,cardiology,Français|Anglais|Portugais,Londres,Royaume-Uni,Adresse fictive lo-3,51.518719,-0.137832,Aujourd'hui,3,true,true
+lo-4,Dr. Fictif lo-4,ent,Français|Portugais|Anglais,Londres,Royaume-Uni,Adresse fictive lo-4,51.476627,-0.08076,Demain,6,false,true
+lo-5,Dr. Fictif lo-5,dermatology,Italien|Anglais,Londres,Royaume-Uni,Adresse fictive lo-5,51.515126,-0.143231,Aujourd'hui,19,true,true
+lo-6,Dr. Fictif lo-6,pediatrics,Allemand|Anglais,Londres,Royaume-Uni,Adresse fictive lo-6,51.476652,-0.08785,Demain,16,false,true
+po-1,Dr. Fictif po-1,dentist,Allemand|Anglais,Porto,Portugal,Adresse fictive po-1,41.118035,-8.586542,Aujourd'hui,24,true,true
+po-2,Dr. Fictif po-2,ent,Italien|Anglais,Porto,Portugal,Adresse fictive po-2,41.133663,-8.63597,Aujourd'hui,13,true,true
+po-3,Dr. Fictif po-3,cardiology,Français|Anglais|Portugais,Porto,Portugal,Adresse fictive po-3,41.170971,-8.666637,Aujourd'hui,24,true,true
+po-4,Dr. Fictif po-4,general_practice,Portugais|Anglais,Porto,Portugal,Adresse fictive po-4,41.150571,-8.63886,Demain,16,false,true
