@@ -1,0 +1,3 @@
+# Filtres éliminatoires configurables ; hypothèses à valider avec MyBakup.
+match_country: true
+require_today_for_urgent: false
