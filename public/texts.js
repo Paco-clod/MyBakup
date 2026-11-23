@@ -23,4 +23,21 @@ export const texts = Object.freeze({
   noLocation: "Dans quelle ville êtes-vous actuellement ?",
   noDelay:
     "Souhaitez-vous un rendez-vous dans les 5 heures ou dans la journée ?",
+  resultsPlaceholder: "La liste apparaîtra après l’analyse de votre demande.",
+  quickFiveHours: "Dans les 5 heures",
+  quickToday: "Dans la journée",
+  resetting: "Réinitialisation...",
+  cancelAlert: "Annuler l’alerte / Nouvelle recherche",
+  emergencyChat:
+    "Une situation d’urgence est détectée. Appelez immédiatement les numéros d’urgence indiqués.",
+  selectPractitioner: "Sélectionner ce praticien",
+  selectedPrefix: "Vous avez sélectionné ",
+  selected: "Sélectionné",
+  languageChanged: {
+    fr: "Interface réglée en français.",
+    en: "Interface switched to English.",
+    es: "Interfaz configurada en español.",
+    it: "Interfaccia impostata sull’italiano.",
+    pt: "Interface configurada em português.",
+  },
 });

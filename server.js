@@ -8,6 +8,16 @@ const { PRACTITIONERS, extractRequest, missingInformation, detectEmergency, rank
 const publicDir = path.join(__dirname, "public");
 const port = Number(process.env.PORT) || 3000;
 
+const mimeTypes = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".svg": "image/svg+xml",
+};
+
 function sendJson(res, status, value) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
   res.end(JSON.stringify(value));
@@ -59,7 +69,9 @@ const server = http.createServer(async (req, res) => {
     sendJson(res, 404, { error: "Page non trouvée" });
     return;
   }
-  res.writeHead(200, { "Content-Type": file.endsWith(".html") ? "text/html; charset=utf-8" : "application/javascript" });
+  res.writeHead(200, {
+    "Content-Type": mimeTypes[path.extname(file).toLowerCase()] || "application/octet-stream",
+  });
   fs.createReadStream(file).pipe(res);
 });
 
