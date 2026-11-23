@@ -178,6 +178,7 @@ a { color: inherit; }
   font-family: "Plus Jakarta Sans", "Inter", sans-serif;
   font-size: 22px;
   letter-spacing: -0.6px;
+  word-spacing: 4px;
 }
 .assistant-title span { color: var(--primary); }
 
@@ -218,7 +219,7 @@ a { color: inherit; }
 
 .assistant-grid {
   display: grid;
-  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  grid-template-columns: 320px minmax(380px, 1fr) 300px;
   gap: 20px;
   align-items: start;
 }
@@ -331,6 +332,56 @@ a { color: inherit; }
 .results-card {
   min-height: min(520px, calc(100vh - 210px));
   padding-bottom: 16px;
+}
+
+.reassurance-card {
+  min-height: min(520px, calc(100vh - 210px));
+  padding: 20px;
+}
+
+.reassurance-card h3 {
+  margin: 0;
+  color: var(--navy);
+  font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+  font-size: 25px;
+  line-height: 1.12;
+  letter-spacing: -1px;
+}
+
+.reassurance-card h3 span {
+  color: var(--primary);
+}
+
+.reassurance-subtitle {
+  margin: 12px 0 16px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.reassurance-list {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  list-style: none;
+}
+
+.reassurance-list li {
+  position: relative;
+  padding-left: 20px;
+  color: #425466;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.reassurance-list li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  color: var(--primary);
+  font-weight: 800;
 }
 .results-state { padding: 18px 16px; color: var(--muted); }
 .result-count {
@@ -446,6 +497,16 @@ select:focus-visible {
 @media (max-width: 1080px) {
   .nav-links { gap: 14px; }
   .button-outline { display: none; }
+  .assistant-grid {
+    grid-template-columns: 300px minmax(380px, 1fr);
+  }
+  .reassurance-card {
+    grid-column: 1 / -1;
+    min-height: auto;
+  }
+  .reassurance-list {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 @media (max-width: 860px) {
@@ -477,6 +538,12 @@ select:focus-visible {
   .assistant-grid { grid-template-columns: 1fr; }
   .chat-card { height: min(460px, calc(100vh - 230px)); }
   .results-card { min-height: 420px; }
+  .reassurance-card {
+    grid-column: auto;
+  }
+  .reassurance-list {
+    grid-template-columns: 1fr;
+  }
   .footer-grid { grid-template-columns: 1fr 1fr; }
 }
 
