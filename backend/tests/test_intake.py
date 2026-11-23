@@ -58,3 +58,86 @@ def test_reset_flag_returns_empty_context() -> None:
     )
     assert normal.location == "Paris"
     assert normal.emergency is False
+
+
+def test_destination_switch_allowed_for_child() -> None:
+    service = IntakeService(MockProvider())
+    previous = IntakeResult(
+        location="Lisbonne",
+        country="Portugal",
+        specialty="pediatrics",
+        patient_relation="child",
+    )
+    result, _, metadata = asyncio.run(
+        service.process("Je cherche un pédiatre à Madrid", previous)
+    )
+    assert result.location == "Madrid"
+    assert result.country == "Espagne"
+    assert metadata["action"] == "extract_and_match"
+
+
+def test_destination_switch_pending_then_gps_success() -> None:
+    service = IntakeService(MockProvider())
+    previous = IntakeResult(
+        location="Lisbonne",
+        country="Portugal",
+        specialty="pediatrics",
+    )
+    pending, _, pending_metadata = asyncio.run(
+        service.process("Je cherche un médecin à Qatar", previous)
+    )
+    assert pending.status == "pending_context_switch"
+    assert "Oui, c'est pour un proche" in pending_metadata["quick_replies"]
+
+    gps_result, _, gps_metadata = asyncio.run(
+        service.process(
+            "Validation GPS",
+            pending,
+            gps_verified=True,
+            gps_coords={"lat": 25.2854, "lon": 51.5310},
+        )
+    )
+    assert gps_result.status == "active"
+    assert gps_result.location == "Doha"
+    assert gps_result.gps_verified is True
+    assert gps_metadata["status"] == "active"
+
+
+def test_gps_refusal_security_blocks_destination_switch() -> None:
+    service = IntakeService(MockProvider())
+    previous = IntakeResult(
+        location="Lisbonne",
+        country="Portugal",
+        status="pending_context_switch",
+        pending_location="Doha",
+        pending_country="Qatar",
+    )
+    blocked, _, metadata = asyncio.run(
+        service.process(
+            "Refus GPS",
+            previous,
+            gps_verified=False,
+        )
+    )
+    assert blocked.status == "security_blocked"
+    assert blocked.gps_verified is False
+    assert metadata["practitioners"] == []
+    assert "Aucun praticien disponible" in metadata["results_status_message"]
+
+
+def test_language_confirmation_uses_explicit_quick_reply() -> None:
+    service = IntakeService(MockProvider())
+    result, _, metadata = asyncio.run(
+        service.process("Je cherche un médecin à Lisbonne")
+    )
+    assert "language" in result.missing_fields
+    assert metadata["quick_replies"] == ["Français", "Anglais", "Espagnol"]
+
+    confirmed, _, _ = asyncio.run(
+        service.process(
+            "Anglais",
+            result,
+        )
+    )
+    assert confirmed.language == "en"
+    assert confirmed.language_confirmed is True

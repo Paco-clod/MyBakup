@@ -17,6 +17,13 @@ class IntakeResult(BaseModel):
     emergency: bool = False
     missing_fields: list[str] = Field(default_factory=list)
     confiance: dict[str, float] = Field(default_factory=dict)
+    patient_relation: str | None = None
+    language_confirmed: bool = False
+    pending_location: str | None = None
+    pending_country: str | None = None
+    status: str = "active"
+    gps_verified: bool | None = None
+    gps_coords: dict[str, float] | None = None
 
 
 class Practitioner(BaseModel):
@@ -61,6 +68,8 @@ class IntakeRequest(BaseModel):
     message: str = Field(min_length=1)
     request: IntakeResult | None = None
     reset: bool = False
+    gps_verified: bool | None = None
+    gps_coords: dict[str, float] | None = None
 
 
 class MatchRequest(BaseModel):

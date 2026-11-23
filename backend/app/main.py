@@ -44,10 +44,13 @@ async def intake(payload: IntakeRequest) -> dict[str, object]:
         payload.message,
         None if payload.reset else payload.request,
         reset=payload.reset,
+        gps_verified=payload.gps_verified,
+        gps_coords=payload.gps_coords,
     )
     questions = {
         "location": "Dans quelle ville êtes-vous actuellement ?",
         "delay": "Souhaitez-vous un rendez-vous dans les 5 heures ou dans la journée ?",
+        "language": "Souhaitez-vous confirmer la langue du praticien ?",
     }
     missing_questions = [
         {"field": field, "question": questions[field]}
@@ -58,6 +61,12 @@ async def intake(payload: IntakeRequest) -> dict[str, object]:
         "missing_questions": missing_questions,
         "emergency_numbers": emergency_numbers,
         "observability": observability,
+        "status": observability.get("status", "active"),
+        "action": observability.get("action"),
+        "quick_replies": observability.get("quick_replies", []),
+        "chat_message": observability.get("chat_message"),
+        "results_status_message": observability.get("results_status_message"),
+        "practitioners": observability.get("practitioners"),
     }
 
 

@@ -15,6 +15,12 @@
 
 * { box-sizing: border-box; }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 html { scroll-behavior: smooth; }
 
 body {
@@ -215,8 +221,8 @@ a { color: inherit; }
 
 .assistant-grid {
   display: grid;
-  grid-template-columns: 320px minmax(380px, 1fr) 300px;
-  gap: 20px;
+  grid-template-columns: minmax(280px, 310px) minmax(0, 1fr) minmax(240px, 270px);
+  gap: 18px;
   align-items: start;
 }
 

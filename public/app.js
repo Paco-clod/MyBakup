@@ -67,12 +67,9 @@ function setBusy(isBusy, label) {
   }
 }
 
-function showQuickReplies() {
+function showQuickReplies(labels) {
   quickReplies.hidden = false;
-  quickReplies.innerHTML = [
-    texts.quickFiveHours,
-    texts.quickToday,
-  ].map((label) =>
+  quickReplies.innerHTML = labels.map((label) =>
     `<button type="button" data-reply="${escapeHtml(label)}">${escapeHtml(label)}</button>`
   ).join("");
 }
@@ -274,6 +271,69 @@ async function runMatch() {
   }
 }
 
+async function submitGpsResult(gpsVerified, coords = null) {
+  setBusy(true, "Validation de la position...");
+  try {
+    const data = await postJson("/api/intake", {
+      message: gpsVerified ? "Validation GPS de ma nouvelle position" : "Refus de la validation GPS",
+      request: currentRequest,
+      gps_verified: gpsVerified,
+      gps_coords: coords,
+    });
+    currentRequest = data.intake;
+
+    if (data.status === "security_blocked") {
+      hideQuickReplies();
+      addMessage(data.chat_message, "bot");
+      emergencyBanner.hidden = true;
+      expandedBanner.hidden = true;
+      results.hidden = false;
+      results.className = "results-state";
+      results.textContent =
+        data.results_status_message ||
+        "Demande non validée : changement de position non vérifié. Aucun praticien disponible.";
+      resultCount.hidden = true;
+      return;
+    }
+
+    if (data.status === "active") {
+      addMessage("Position validée. Je relance la recherche pour cette nouvelle destination.", "bot");
+      await runMatch();
+    }
+  } catch {
+    addMessage(texts.unavailable, "bot");
+    results.hidden = false;
+    results.className = "results-state";
+    results.textContent =
+      "Demande non validée : changement de position non vérifié. Aucun praticien disponible.";
+  } finally {
+    setBusy(false, "");
+  }
+}
+
+function triggerNativeGps() {
+  if (!navigator.geolocation) {
+    submitGpsResult(false);
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      submitGpsResult(true, {
+        lat: position.coords.latitude,
+        lon: position.coords.longitude,
+      });
+    },
+    () => {
+      submitGpsResult(false);
+    },
+    {
+      enableHighAccuracy: true,
+      timeout: 10000,
+      maximumAge: 0,
+    },
+  );
+}
+
 async function submitMessage(text) {
   if (busy || !text.trim()) return;
   addMessage(text.trim(), "user");
@@ -289,6 +349,38 @@ async function submitMessage(text) {
     });
     currentRequest = data.intake;
 
+    if (data.chat_message) {
+      addMessage(data.chat_message, "bot");
+    }
+
+    if (data.status === "security_blocked") {
+      hideQuickReplies();
+      emergencyBanner.hidden = true;
+      results.hidden = false;
+      results.className = "results-state";
+      results.textContent =
+        data.results_status_message ||
+        "Demande non validée : changement de position non vérifié. Aucun praticien disponible.";
+      resultCount.hidden = true;
+      return;
+    }
+
+    if (Array.isArray(data.quick_replies) && data.quick_replies.length) {
+      showQuickReplies(data.quick_replies);
+    } else {
+      hideQuickReplies();
+    }
+
+    if (data.action === "trigger_native_gps") {
+      triggerNativeGps();
+      return;
+    }
+
+    if (data.action === "extract_and_match") {
+      await runMatch();
+      return;
+    }
+
     if (data.intake.emergency) {
       renderEmergency(data.emergency_numbers || []);
       addMessage(texts.emergencyChat, "bot");
@@ -300,9 +392,11 @@ async function submitMessage(text) {
 
     if (data.missing_questions?.length) {
       const question = data.missing_questions[0];
-      addMessage(question.question, "bot");
+      if (!data.chat_message) addMessage(question.question, "bot");
       results.textContent = question.question;
-      if (question.field === "delay") showQuickReplies();
+      if (question.field === "delay" && !data.quick_replies?.length) {
+        showQuickReplies([texts.quickFiveHours, texts.quickToday]);
+      }
       return;
     }
 

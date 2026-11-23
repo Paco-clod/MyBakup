@@ -70,10 +70,12 @@ class MockProvider(LLMProvider):
                 break
 
         language = previous.language
+        language_confirmed = previous.language_confirmed
         confidence: dict[str, float] = {}
         for label, aliases in LANGUAGE_ALIASES.items():
             if any(normalize(alias) in value for alias in aliases):
                 language = label
+                language_confirmed = True
                 confidence["language"] = 0.9
                 break
 
@@ -107,6 +109,10 @@ class MockProvider(LLMProvider):
         elif re.search(r"\b(moi|je|myself)\b", value):
             for_who = "Adulte"
 
+        patient_relation = previous.patient_relation
+        if re.search(r"\b(fils|garcon|enfant|bebe|daughter|son|child)\b", value):
+            patient_relation = "child"
+
         delay = previous.delay
         for label, aliases in self.terms["delays"].items():
             if any(normalize(alias) in value for alias in aliases):
@@ -131,4 +137,6 @@ class MockProvider(LLMProvider):
             delay=delay,
             emergency=False,
             confiance=confidence,
+            patient_relation=patient_relation,
+            language_confirmed=language_confirmed,
         )

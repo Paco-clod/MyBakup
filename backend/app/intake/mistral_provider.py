@@ -166,6 +166,20 @@ class MistralProvider:
         result.location = location
         result.country = country
         result.language = language
+        if language:
+            result.language_confirmed = True
         result.specialty = specialty
         result.emergency = False
+        normalized_message = message.lower()
+        if any(
+            term in normalized_message
+            for term in (
+                "for my son",
+                "pour mon fils",
+                "pour mon enfant",
+                "pour ma fille",
+                "my child",
+            )
+        ):
+            result.patient_relation = "child"
         return result

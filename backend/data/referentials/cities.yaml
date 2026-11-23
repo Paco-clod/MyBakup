@@ -47,3 +47,9 @@ Porto:
   longitude: -8.6291
   emergency_numbers: ["112"]
   aliases: ["porto"]
+Doha:
+  country: Qatar
+  latitude: 25.2854
+  longitude: 51.5310
+  emergency_numbers: ["999"]
+  aliases: ["doha", "qatar"]

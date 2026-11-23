@@ -58,6 +58,19 @@ aucun praticien à l'UI et ne produit aucun diagnostic. L'évaluation courante e
 effectuée sur le message courant ; elle n'est pas verrouillée par une alerte ancienne.
 Un payload avec `"reset": true` ou `POST /api/reset` remet le contexte à zéro.
 
+La gouvernance de session surveille aussi les changements brutaux de destination.
+Lorsque une recherche Lisbonne est remplacée par une demande Qatar ou Madrid,
+une relation explicitement tierce autorise le basculement. Sinon, le backend demande
+si la nouvelle recherche concerne un proche puis propose uniquement les réponses
+« Oui » ou « Non ». Une réponse négative déclenche la géolocalisation native du
+navigateur. La recherche n'est débloquée qu'après `gps_verified=true` ; une erreur
+GPS entraîne `status=security_blocked`, aucun praticien et un message explicite.
+
+Si aucun bénéficiaire ni aucune langue ne sont explicitement confirmés, l'AI Intake
+pose une question courte avant le matching. Les langues proposées sont Français,
+Anglais et Espagnol, avec possibilité de confirmer une autre langue à tout moment
+sans déclencher de validation géographique.
+
 ## 5.3 Comment nous avons fabriqué le Smart Matching
 
 ### Architecture en deux étapes
@@ -178,6 +191,15 @@ La dictée vocale utilise uniquement la Web Speech API du navigateur et sa
 reconnaissance locale prise en charge par celui-ci ; aucune connexion spécifique
 n'est facturée par MyBakup et aucun flux audio n'est envoyé à l'API FastAPI. Le budget
 fonctionnel supplémentaire reste donc à 0 €.
+
+### Gouvernance de session et géolocalisation
+
+La géolocalisation native n'est demandée qu'après une confirmation explicite négative
+concernant l'utilisation pour soi. Le navigateur fournit les coordonnées brutes au
+front-end, qui les transmet au backend avec `gps_verified=true` ou `false`. Les
+changements de pays non vérifiés sont bloqués. Cette mesure limite les erreurs de
+destination brusque, la publication accidentelle de professionnels d'une mauvaise
+zone et les conséquences liées à une confiance mal fondée dans une recommandation.
 
 ### MLOps, confidentialité et résilience
 
