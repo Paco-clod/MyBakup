@@ -79,6 +79,22 @@ function hideQuickReplies() {
   quickReplies.innerHTML = "";
 }
 
+function renderNoPractitioners(message) {
+  hideQuickReplies();
+  emergencyBanner.hidden = true;
+  expandedBanner.hidden = true;
+  resultCount.hidden = true;
+  results.hidden = false;
+  results.className = "results-state";
+  results.textContent =
+    message ||
+    "Demande non validée : changement de position non vérifié. Aucun praticien disponible.";
+  results.innerHTML = "";
+  results.textContent =
+    message ||
+    "Demande non validée : changement de position non vérifié. Aucun praticien disponible.";
+}
+
 function stopDictation() {
   if (!recognition) return;
   try {
@@ -159,6 +175,7 @@ function resetInterface() {
   hideQuickReplies();
   results.hidden = false;
   results.className = "results-state";
+  results.innerHTML = "";
   results.textContent = texts.resultsPlaceholder;
   input.value = "";
   input.focus();
@@ -283,16 +300,8 @@ async function submitGpsResult(gpsVerified, coords = null) {
     currentRequest = data.intake;
 
     if (data.status === "security_blocked") {
-      hideQuickReplies();
       addMessage(data.chat_message, "bot");
-      emergencyBanner.hidden = true;
-      expandedBanner.hidden = true;
-      results.hidden = false;
-      results.className = "results-state";
-      results.textContent =
-        data.results_status_message ||
-        "Demande non validée : changement de position non vérifié. Aucun praticien disponible.";
-      resultCount.hidden = true;
+      renderNoPractitioners(data.results_status_message);
       return;
     }
 
@@ -354,14 +363,7 @@ async function submitMessage(text) {
     }
 
     if (data.status === "security_blocked") {
-      hideQuickReplies();
-      emergencyBanner.hidden = true;
-      results.hidden = false;
-      results.className = "results-state";
-      results.textContent =
-        data.results_status_message ||
-        "Demande non validée : changement de position non vérifié. Aucun praticien disponible.";
-      resultCount.hidden = true;
+      renderNoPractitioners(data.results_status_message);
       return;
     }
 
@@ -373,6 +375,20 @@ async function submitMessage(text) {
 
     if (data.action === "trigger_native_gps") {
       triggerNativeGps();
+      return;
+    }
+
+    if (
+      data.status === "pending_context_switch"
+      || data.status === "security_blocked"
+      || data.intake?.location === "Doha"
+      && data.intake?.country === "Qatar"
+    ) {
+      renderNoPractitioners(
+        data.status === "security_blocked"
+          ? data.results_status_message
+          : "Demande non validée : destination hors base. Aucun praticien disponible.",
+      );
       return;
     }
 

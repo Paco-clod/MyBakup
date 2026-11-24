@@ -96,6 +96,12 @@ class IntakeService:
             observability = self._observability(start)
             observability.update(
                 {
+                    "is_emergency": True,
+                    "practitioners": [],
+                }
+            )
+            observability.update(
+                {
                     "status": "security_blocked",
                     "action": None,
                     "quick_replies": [],
@@ -220,6 +226,14 @@ class IntakeService:
                 }
             )
             observability = self._observability(start)
+            observability.update(
+                {
+                    "is_emergency": True,
+                    "practitioners": [],
+                    "quick_replies": [],
+                    "action": None,
+                }
+            )
             log_intake_event(observability)
             return result, emergency_numbers, observability
 

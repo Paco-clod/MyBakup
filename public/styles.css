@@ -172,7 +172,12 @@ a { color: inherit; }
   background: var(--page);
 }
 
-.assistant-container { max-width: 1240px; margin: 0 auto; }
+.assistant-container {
+  width: 100%;
+  max-width: 1380px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
 
 .assistant-title {
   margin: 0 0 10px;
@@ -221,8 +226,8 @@ a { color: inherit; }
 
 .assistant-grid {
   display: grid;
-  grid-template-columns: minmax(280px, 310px) minmax(0, 1fr) minmax(240px, 270px);
-  gap: 18px;
+  grid-template-columns: minmax(270px, 300px) minmax(0, 1fr) minmax(230px, 260px);
+  gap: 16px;
   align-items: start;
 }
 

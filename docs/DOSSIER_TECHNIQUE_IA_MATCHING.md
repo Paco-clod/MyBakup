@@ -37,6 +37,10 @@ Le fournisseur supporte les reformulations naturelles, le franglais et les faute
 frappe. Les exemples sont traduits vers les codes internes, par exemple
 « je parle francais » vers `fr`, « pour mon enfant » ou « bébé » vers `pediatrics`,
 et « dans les 5 heu » vers une réponse sous 5 heures.
+Dermatologue, dermato, peau et leurs équivalents anglais sont normalisés vers
+`dermatology`; une fièvre ou angine sans mention d'enfant est normalisée vers
+`general_practice`. Les formulations demain/tomorrow/mañana/domani/amanhã sont
+valides comme délai, et les variantes 5 heu/5h/5 heures deviennent `5h`.
 
 L'interface propose aussi une dictée vocale Web Speech API. Le navigateur utilise
 le code linguistique synchronisé avec le sélecteur (`fr-FR`, `en-US`, `es-ES`,
@@ -52,6 +56,8 @@ jamais remplacée par une hypothèse médicale.
 ### Garde-fou d'urgence
 
 `emergency_signals.yaml` contient les signaux déterministes multilingues.
+Les synonymes FR/EN/ES/IT/PT couvrent notamment douleur dans la poitrine,
+chest pain, shortness of breath, can't breathe et difficulté à respirer.
 `IntakeService.detect_emergency()` est exécuté avant tout appel fournisseur. En
 urgence, le service renvoie les numéros locaux issus de `cities.yaml`, ne transmet
 aucun praticien à l'UI et ne produit aucun diagnostic. L'évaluation courante est

@@ -14,7 +14,16 @@ from app.schemas import IntakeResult
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
 
 LANGUAGE_ALIASES = {
-    "fr": ("francais", "french", "français", "on parle francais", "je parle francais"),
+    "fr": (
+        "francais",
+        "french",
+        "français",
+        "on parle francais",
+        "on parle français",
+        "je parle francais",
+        "we speak francais",
+        "parlant français",
+    ),
     "en": ("anglais", "english", "we speak english"),
     "es": ("espagnol", "espanol", "spanish", "hablamos español"),
     "it": ("italien", "italiano", "italian"),
@@ -34,7 +43,21 @@ SPECIALTY_ALIASES = {
     ),
     "dentist": ("dentiste", "mal aux dents", "douleur dentaire", "dent"),
     "ent": ("angine", "mal a la gorge", "sore throat", "garganta"),
-    "general_practice": ("medecin generaliste", "médecin généraliste"),
+    "general_practice": (
+        "medecin generaliste",
+        "médecin généraliste",
+        "mal de gorge",
+        "gros mal de gorge",
+        "fievre",
+        "fièvre",
+    ),
+    "dermatology": (
+        "dermato",
+        "dermatologue",
+        "dermatologist",
+        "peau",
+        "skin",
+    ),
 }
 
 
@@ -114,14 +137,58 @@ class MockProvider(LLMProvider):
             patient_relation = "child"
 
         delay = previous.delay
-        for label, aliases in self.terms["delays"].items():
+        normalized_delays = {
+            "5h": ("5 heu", "5h", "5 heures"),
+            "demain": ("demain", "tomorrow", "mañana", "domani", "amanhã"),
+        }
+        for delay_label, aliases in normalized_delays.items():
             if any(normalize(alias) in value for alias in aliases):
+                delay = delay_label
+                confidence["delay"] = 0.95
+                break
+
+        for label, aliases in self.terms["delays"].items():
+            if delay is None and any(normalize(alias) in value for alias in aliases):
                 delay = label
                 confidence["delay"] = 0.9
                 break
 
         mapping = load_motif_specialties()
-        if age is not None and age < 18:
+        pediatric_terms = (
+            "pour mon enfant",
+            "pour mon fils",
+            "pour ma fille",
+            "mon bebe",
+            "mon bébé",
+            "baby",
+            "fils",
+            "fille",
+            "enfant",
+            "bébé",
+            "bebe",
+        )
+        dermatology_requested = any(
+            normalize(alias) in value
+            for alias in SPECIALTY_ALIASES["dermatology"]
+        )
+        if dermatology_requested:
+            specialty = "dermatology"
+        elif any(term in value for term in pediatric_terms):
+            specialty = "pediatrics"
+        elif (
+            previous.specialty == "pediatrics"
+            and motive == "Fièvre"
+            and not any(
+                explicit in value
+                for explicit in (
+                    "mal aux dents",
+                    "dermato",
+                    "dermatologue",
+                    "mal de gorge",
+                    "angine",
+                )
+            )
+        ):
             specialty = "pediatrics"
         elif motive in mapping:
             specialty = mapping[motive][0]
@@ -139,4 +206,5 @@ class MockProvider(LLMProvider):
             confiance=confidence,
             patient_relation=patient_relation,
             language_confirmed=language_confirmed,
+            preferred_language=language,
         )

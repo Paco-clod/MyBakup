@@ -3,6 +3,15 @@ FR:
   - urgence
   - accident
   - douleur thoracique
+  - douleur dans la poitrine
+  - douleur poitrine
+  - mal a respirer
+  - mal à respirer
+  - difficulte a respirer
+  - difficulté à respirer
+  - difficulté respiratoire
+  - ne peux pas respirer
+  - je peux pas respirer
   - ne respire plus
   - difficulté à respirer
   - perte de connaissance
@@ -13,6 +22,11 @@ EN:
   - emergency
   - accident
   - chest pain
+  - shortness of breath
+  - can't breathe
+  - cannot breath
+  - cant breathe
+  - trouble breathing
   - cannot breathe
   - difficulty breathing
   - loss of consciousness
@@ -23,6 +37,10 @@ ES:
   - urgencia
   - accidente
   - dolor de pecho
+  - dolor en el pecho
+  - dificultad para respirar
+  - me cuesta respirar
+  - no puedo respirar
   - no puede respirar
   - pérdida de conocimiento
   - inconsciente
@@ -32,6 +50,10 @@ IT:
   - urgenza
   - incidente
   - dolore al petto
+  - dolore nel petto
+  - difficolta a respirare
+  - difficoltà a respirare
+  - non riesco a respirare
   - non respira
   - perdita di coscienza
   - incosciente
@@ -41,6 +63,11 @@ PT:
   - urgencia
   - acidente
   - dor no peito
+  - dor no tórax
+  - dor no torax
+  - dificuldade para respirar
+  - dificuldade respirar
+  - nao consigo respirar
   - não consegue respirar
   - perda de consciência
   - inconsciente

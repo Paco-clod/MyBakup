@@ -24,6 +24,7 @@ class IntakeResult(BaseModel):
     status: str = "active"
     gps_verified: bool | None = None
     gps_coords: dict[str, float] | None = None
+    preferred_language: str | None = None
 
 
 class Practitioner(BaseModel):

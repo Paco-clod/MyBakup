@@ -67,6 +67,10 @@ async def intake(payload: IntakeRequest) -> dict[str, object]:
         "chat_message": observability.get("chat_message"),
         "results_status_message": observability.get("results_status_message"),
         "practitioners": observability.get("practitioners"),
+        "is_emergency": observability.get(
+            "is_emergency",
+            bool(result.emergency),
+        ),
     }
 
 
@@ -95,6 +99,8 @@ def match(payload: MatchRequest) -> dict[str, object]:
             "emergency_numbers": emergency_numbers,
             "results": [],
             "expanded": False,
+            "practitioners": [],
+            "is_emergency": True,
         }
 
     cities = load_cities()

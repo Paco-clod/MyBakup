@@ -1,6 +1,7 @@
 """Client Mistral AI asynchrone avec fallback silencieux vers le parseur local."""
 
 import json
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,12 @@ from app.schemas import IntakeResult
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = BACKEND_DIR / "schemas" / "intake.schema.json"
+
+
+def normalize(text: str) -> str:
+    """Normalise accents et casse pour les alias naturels Mistral."""
+    decomposed = unicodedata.normalize("NFD", text)
+    return "".join(char for char in decomposed if not unicodedata.combining(char)).lower()
 
 SYSTEM_PROMPT = """Tu es un extracteur strict de demande voyageur, jamais un médecin.
 Extrais uniquement les champs conformes au JSON Schema fourni.
@@ -133,7 +140,15 @@ class MistralProvider:
 
         language = result.language
         language_aliases = {
-            "fr": {"fr", "français", "francais", "french"},
+            "fr": {
+                "fr",
+                "français",
+                "francais",
+                "french",
+                "we speak francais",
+                "on parle français",
+                "parlant français",
+            },
             "en": {"en", "anglais", "english"},
             "es": {"es", "espagnol", "espanol", "spanish"},
             "it": {"it", "italien", "italiano", "italian"},
@@ -154,6 +169,16 @@ class MistralProvider:
             "cardiology",
             "dentist",
         }
+        message_normalized = normalize(message)
+        dermatology_aliases = (
+            "dermato",
+            "dermatologue",
+            "dermatologist",
+            "peau",
+            "skin",
+        )
+        if any(alias in message_normalized for alias in dermatology_aliases):
+            specialty = "dermatology"
         if specialty not in valid_specialties:
             specialty = None
 
@@ -163,11 +188,21 @@ class MistralProvider:
         if result.age is not None and result.age < 18:
             specialty = "pediatrics"
 
+        delay_value = normalize(message)
+        if any(alias in delay_value for alias in ("5 heu", "5h", "5 heures")):
+            result.delay = "5h"
+        elif any(
+            alias in delay_value
+            for alias in ("demain", "tomorrow", "mañana", "domani", "amanhã")
+        ):
+            result.delay = "demain"
+
         result.location = location
         result.country = country
         result.language = language
         if language:
             result.language_confirmed = True
+            result.preferred_language = language
         result.specialty = specialty
         result.emergency = False
         normalized_message = message.lower()

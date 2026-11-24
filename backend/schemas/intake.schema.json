@@ -190,6 +190,18 @@
       ],
       "default": null,
       "title": "Gps Coords"
+    },
+    "preferred_language": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Preferred Language"
     }
   },
   "title": "IntakeResult",

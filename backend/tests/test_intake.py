@@ -141,3 +141,54 @@ def test_language_confirmation_uses_explicit_quick_reply() -> None:
     )
     assert confirmed.language == "en"
     assert confirmed.language_confirmed is True
+
+
+def test_rome_chest_pain_emergency() -> None:
+    service = IntakeService(MockProvider())
+    result, emergency_numbers, metadata = asyncio.run(
+        service.process(
+            "Je suis à Rome, j'ai une forte douleur dans la poitrine "
+            "et du mal à respirer."
+        )
+    )
+    assert result.emergency is True
+    assert metadata["is_emergency"] is True
+    assert "112" in emergency_numbers
+    assert metadata["practitioners"] == []
+
+
+def test_madrid_throat_fever_french_5_hours() -> None:
+    service = IntakeService(MockProvider())
+    result, _, _ = asyncio.run(
+        service.process(
+            "Hello, je suis a Madrid, gros mal de gorge et fievre, "
+            "we speak francais, dans les 5 heu"
+        )
+    )
+    assert result.specialty == "general_practice"
+    assert result.preferred_language == "fr"
+    assert result.delay == "5h"
+
+
+def test_barcelona_dermatology_for_tomorrow() -> None:
+    service = IntakeService(MockProvider())
+    result, _, _ = asyncio.run(
+        service.process("je suis à Barcelone j'ai besoin d'un dermato pour demain")
+    )
+    assert result.specialty == "dermatology"
+    assert result.delay == "demain"
+
+
+def test_lisbon_to_qatar_switch_clears_practitioners() -> None:
+    service = IntakeService(MockProvider())
+    previous = IntakeResult(
+        location="Lisbonne",
+        country="Portugal",
+        specialty="pediatrics",
+    )
+    pending, _, metadata = asyncio.run(
+        service.process("Je suis maintenant à Qatar", previous)
+    )
+    assert pending.status == "pending_context_switch"
+    assert pending.pending_location == "Doha"
+    assert metadata["practitioners"] == []
