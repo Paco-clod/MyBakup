@@ -47,6 +47,12 @@ le code linguistique synchronisé avec le sélecteur (`fr-FR`, `en-US`, `es-ES`,
 `it-IT`, `pt-PT`) et écrit directement dans le formulaire. Cette assistance reste
 locale côté navigateur pour la capture micro, gratuite et sans appel API applicatif.
 
+Lorsque la langue n'est pas explicitement choisie, les suggestions sont ordonnées
+comme suit : langue détectée dans le message, langue officielle du pays de
+destination issue de `cities.yaml`, puis les autres langues sans doublon. À
+Barcelone, par exemple, la question propose Français puis Espagnol avant les autres
+options.
+
 ### Informations manquantes
 
 Le service ajoute uniquement les questions utiles encore absentes : ville et délai.
@@ -206,6 +212,9 @@ front-end, qui les transmet au backend avec `gps_verified=true` ou `false`. Les
 changements de pays non vérifiés sont bloqués. Cette mesure limite les erreurs de
 destination brusque, la publication accidentelle de professionnels d'une mauvaise
 zone et les conséquences liées à une confiance mal fondée dans une recommandation.
+Après un échec GPS, `security_blocked=true` verrouille toute la session côté backend
+et front-end. Aucun nouveau message n'est traité et `practitioners=[]` reste garanti
+jusqu'au clic sur « Nouvelle demande », seul moyen de réinitialiser ce verrou.
 
 ### MLOps, confidentialité et résilience
 

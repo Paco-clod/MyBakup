@@ -82,10 +82,40 @@ class IntakeService:
         if reset:
             previous = None
 
+        if previous and previous.security_blocked:
+            result = previous.model_copy(
+                update={
+                    "status": "security_blocked",
+                    "security_blocked": True,
+                    "gps_verified": False,
+                    "missing_fields": [],
+                }
+            )
+            observability = self._observability(start)
+            observability.update(
+                {
+                    "status": "security_blocked",
+                    "action": None,
+                    "quick_replies": [],
+                    "chat_message": (
+                        "Demande non validée : changement de position non vérifié. "
+                        "Cliquez sur « Nouvelle demande » pour recommencer."
+                    ),
+                    "results_status_message": (
+                        "Demande non validée : changement de position non vérifié. "
+                        "Cliquez sur « Nouvelle demande » pour recommencer."
+                    ),
+                    "practitioners": [],
+                }
+            )
+            log_intake_event(observability)
+            return result, [], observability
+
         if gps_verified is False:
             result = (previous or IntakeResult()).model_copy(
                 update={
                     "status": "security_blocked",
+                    "security_blocked": True,
                     "gps_verified": False,
                     "gps_coords": None,
                     "pending_location": None,
@@ -106,14 +136,12 @@ class IntakeService:
                     "action": None,
                     "quick_replies": [],
                     "chat_message": (
-                        "Nous n'avons pas pu valider votre changement de position. "
-                        "Par mesure de sécurité et de fiabilité médicale, nous ne "
-                        "pouvons pas donner suite à ce changement brusque de destination. "
-                        "Cliquez sur « Nouvelle demande » pour réinitialiser votre session."
+                        "Demande non validée : changement de position non vérifié. "
+                        "Cliquez sur « Nouvelle demande » pour recommencer."
                     ),
                     "results_status_message": (
                         "Demande non validée : changement de position non vérifié. "
-                        "Aucun praticien disponible."
+                        "Cliquez sur « Nouvelle demande » pour recommencer."
                     ),
                     "practitioners": [],
                 }
@@ -127,6 +155,7 @@ class IntakeService:
                     "location": previous.pending_location,
                     "country": previous.pending_country,
                     "status": "active",
+                    "security_blocked": False,
                     "gps_verified": True,
                     "gps_coords": gps_coords,
                     "pending_location": None,
@@ -346,16 +375,56 @@ class IntakeService:
                 message_language = "it"
             elif any(term in normalized_message for term in ("português", "portugues", "falamos")):
                 message_language = "pt"
-            language_label = language_labels[message_language]
+
+            country_to_language = {
+                "Espagne": "es",
+                "Portugal": "pt",
+                "Italie": "it",
+                "Allemagne": "de",
+                "Royaume-Uni": "en",
+                "France": "fr",
+                "Qatar": "ar",
+            }
+            local_language_code = country_to_language.get(result.country or "")
+            ordered_codes: list[str] = []
+            for code in (
+                message_language,
+                local_language_code,
+                "fr",
+                "en",
+                "es",
+                "it",
+                "pt",
+                "de",
+            ):
+                if code and code in language_labels and code not in ordered_codes:
+                    ordered_codes.append(code)
+            quick_replies = [language_labels[code] for code in ordered_codes]
+
+            destination_name = result.location or "la destination"
+            detected_label = language_labels[message_language]
+            local_label = (
+                language_labels[local_language_code]
+                if local_language_code in language_labels
+                else None
+            )
+            if local_label:
+                chat_message = (
+                    f"Souhaitez-vous un praticien parlant {detected_label} "
+                    f"(langue de votre message), {local_label} "
+                    f"(langue locale à {destination_name}), ou une autre langue ?"
+                )
+            else:
+                chat_message = (
+                    f"Souhaitez-vous un praticien parlant {detected_label} "
+                    "(langue de votre message), ou préférez-vous une autre langue ?"
+                )
             observability.update(
                 {
                     "status": "language_confirmation",
                     "action": None,
-                    "quick_replies": ["Français", "Anglais", "Espagnol"],
-                    "chat_message": (
-                        f"Souhaitez-vous un praticien parlant {language_label} "
-                        "(langue de votre message), ou préférez-vous une autre langue ?"
-                    ),
+                    "quick_replies": quick_replies,
+                    "chat_message": chat_message,
                 }
             )
         else:

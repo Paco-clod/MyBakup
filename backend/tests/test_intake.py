@@ -122,7 +122,7 @@ def test_gps_refusal_security_blocks_destination_switch() -> None:
     assert blocked.status == "security_blocked"
     assert blocked.gps_verified is False
     assert metadata["practitioners"] == []
-    assert "Aucun praticien disponible" in metadata["results_status_message"]
+    assert "Nouvelle demande" in metadata["results_status_message"]
 
 
 def test_language_confirmation_uses_explicit_quick_reply() -> None:
@@ -131,7 +131,7 @@ def test_language_confirmation_uses_explicit_quick_reply() -> None:
         service.process("Je cherche un médecin à Lisbonne")
     )
     assert "language" in result.missing_fields
-    assert metadata["quick_replies"] == ["Français", "Anglais", "Espagnol"]
+    assert metadata["quick_replies"][:2] == ["Français", "Portugais"]
 
     confirmed, _, _ = asyncio.run(
         service.process(
@@ -192,3 +192,33 @@ def test_lisbon_to_qatar_switch_clears_practitioners() -> None:
     assert pending.status == "pending_context_switch"
     assert pending.pending_location == "Doha"
     assert metadata["practitioners"] == []
+
+
+def test_barcelona_language_replies_are_prioritized() -> None:
+    service = IntakeService(MockProvider())
+    result, _, metadata = asyncio.run(
+        service.process(
+            "Je suis à Barcelone, j'ai besoin d'un dermato pour demain",
+        )
+    )
+    assert result.location == "Barcelone"
+    assert metadata["quick_replies"][:2] == ["Français", "Espagnol"]
+    assert len(metadata["quick_replies"]) == len(set(metadata["quick_replies"]))
+    assert "Espagnol (langue locale à Barcelone)" in metadata["chat_message"]
+
+
+def test_security_blocked_session_ignores_next_message() -> None:
+    service = IntakeService(MockProvider())
+    blocked = IntakeResult(
+        location="Lisbonne",
+        country="Portugal",
+        status="security_blocked",
+        security_blocked=True,
+    )
+    result, _, metadata = asyncio.run(
+        service.process("Je cherche quand même un médecin", blocked)
+    )
+    assert result.security_blocked is True
+    assert result.status == "security_blocked"
+    assert metadata["practitioners"] == []
+    assert "Cliquez sur « Nouvelle demande »" in metadata["chat_message"]

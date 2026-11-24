@@ -56,11 +56,18 @@ a { color: inherit; }
   box-shadow: 0 2px 12px rgba(44, 62, 80, 0.04);
 }
 
+.topbar-inner,
 .main-nav {
-  max-width: 1240px;
+  width: 100%;
+  max-width: 1360px;
   height: 72px;
   margin: 0 auto;
-  padding: 0 24px;
+  padding-left: 16px;
+  padding-right: 16px;
+  box-sizing: border-box;
+}
+
+.main-nav {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
@@ -172,10 +179,13 @@ a { color: inherit; }
   background: var(--page);
 }
 
+.workspace-container,
 .assistant-container {
   width: 100%;
-  max-width: 1380px;
+  max-width: 1360px;
   margin: 0 auto;
+  padding-left: 16px;
+  padding-right: 16px;
   box-sizing: border-box;
 }
 

@@ -19,6 +19,7 @@ let busy = false;
 let locale = "fr";
 let recognition = null;
 let isDictating = false;
+let securityBlocked = false;
 
 document.querySelector("#chat-heading").textContent = texts.chatHeading;
 document.querySelector("#results-heading").textContent = texts.resultsHeading;
@@ -164,6 +165,7 @@ function startDictation() {
 
 function resetInterface() {
   currentRequest = {};
+  securityBlocked = false;
   locale = languageSelect.value;
   stopDictation();
   messages.innerHTML = "";
@@ -300,6 +302,7 @@ async function submitGpsResult(gpsVerified, coords = null) {
     currentRequest = data.intake;
 
     if (data.status === "security_blocked") {
+      securityBlocked = true;
       addMessage(data.chat_message, "bot");
       renderNoPractitioners(data.results_status_message);
       return;
@@ -345,6 +348,19 @@ function triggerNativeGps() {
 
 async function submitMessage(text) {
   if (busy || !text.trim()) return;
+  if (securityBlocked) {
+    addMessage(text.trim(), "user");
+    input.value = "";
+    hideQuickReplies();
+    addMessage(
+      "Demande non validée : changement de position non vérifié. Cliquez sur « Nouvelle demande » pour recommencer.",
+      "bot",
+    );
+    renderNoPractitioners(
+      "Demande non validée : changement de position non vérifié. Cliquez sur « Nouvelle demande » pour recommencer.",
+    );
+    return;
+  }
   addMessage(text.trim(), "user");
   input.value = "";
   hideQuickReplies();
