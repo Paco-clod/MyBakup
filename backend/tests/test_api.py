@@ -56,3 +56,21 @@ def test_lea_scenario_top_pediatrician_after_delay_answer() -> None:
         language in {"fr", "Français"}
         for language in body["results"][0]["praticien"]["languages"]
     )
+
+
+def test_unavailable_barcelona_dermatology_returns_no_practitioners() -> None:
+    response = client.post(
+        "/api/match",
+        json={
+            "request": {
+                "location": "Barcelone",
+                "country": "Espagne",
+                "language": "fr",
+                "specialty": "dermatology",
+                "delay": "Standard (moins de 24 h)",
+            }
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["results"] == []

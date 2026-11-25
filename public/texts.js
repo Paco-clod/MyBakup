@@ -11,13 +11,14 @@ export const texts = Object.freeze({
   emergencyTitle: "Urgence détectée",
   emergencyInstruction:
     "Appelez immédiatement les numéros ci-dessous. Ne cherchez pas de praticien sur cette page.",
-  noResults: "Aucun praticien correspondant n’a été trouvé.",
+  noResults: "Aucun praticien local disponible pour ces critères exacts.",
   expanded:
     "La langue a été élargie automatiquement pour proposer davantage de professionnels.",
   resultsHeading: "Professionnels recommandés",
   chatHeading: "Votre demande",
   send: "Envoyer",
-  placeholder: "Exemple : Je suis à Lisbonne avec mon fils de 4 ans",
+  placeholder:
+    "Exemple : Je suis à Lisbonne avec mon fils de 4 ans, il a de la fièvre depuis hier, on parle français...",
   disclaimer:
     "Cet outil vous oriente, il ne remplace pas un avis médical.",
   noLocation: "Dans quelle ville êtes-vous actuellement ?",

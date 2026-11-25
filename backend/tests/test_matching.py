@@ -86,6 +86,31 @@ def test_cardio_and_dentist_are_excluded_for_pediatrics() -> None:
     assert [item.praticien.id for item in result] == ["ped"]
 
 
+def test_dermatology_does_not_fall_back_to_general_practice() -> None:
+    engine = MatchingEngine()
+    request = IntakeResult(
+        location="Barcelone",
+        country="Espagne",
+        language="fr",
+        specialty="dermatology",
+    )
+    local_general_practitioner = practitioner(
+        "barcelona-gp",
+        specialty="general_practice",
+        country="Espagne",
+        city="Barcelone",
+    )
+
+    result, expanded = engine.rank(
+        request,
+        [local_general_practitioner],
+        (41.3874, 2.1686),
+    )
+
+    assert result == []
+    assert expanded is False
+
+
 def test_french_language_scores_full_in_spain() -> None:
     engine = MatchingEngine()
     request = IntakeResult(

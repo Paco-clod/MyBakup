@@ -34,7 +34,7 @@ function escapeHtml(value) {
 
 function addMessage(text, type) {
   const message = document.createElement("p");
-  message.className = `message ${type}`;
+  message.className = `message message-bubble ${type}`;
   message.textContent = text;
   messages.appendChild(message);
   messages.scrollTop = messages.scrollHeight;
@@ -71,7 +71,7 @@ function setBusy(isBusy, label) {
 function showQuickReplies(labels) {
   quickReplies.hidden = false;
   quickReplies.innerHTML = labels.map((label) =>
-    `<button type="button" data-reply="${escapeHtml(label)}">${escapeHtml(label)}</button>`
+    `<button type="button" class="quick-reply-chip" data-reply="${escapeHtml(label)}">${escapeHtml(label)}</button>`
   ).join("");
 }
 
@@ -87,10 +87,6 @@ function renderNoPractitioners(message) {
   resultCount.hidden = true;
   results.hidden = false;
   results.className = "results-state";
-  results.textContent =
-    message ||
-    "Demande non validée : changement de position non vérifié. Aucun praticien disponible.";
-  results.innerHTML = "";
   results.textContent =
     message ||
     "Demande non validée : changement de position non vérifié. Aucun praticien disponible.";
@@ -279,8 +275,12 @@ async function runMatch() {
   setBusy(true, texts.loadingMatch);
   try {
     const data = await postJson("/api/match", { request: currentRequest });
-    if (data.emergency) renderEmergency(data.emergency_numbers || []);
-    else renderResults(data);
+    if (data.emergency) {
+      renderEmergency(data.emergency_numbers || []);
+    } else {
+      renderResults(data);
+      if (data.results?.length) addMessage(texts.complete, "bot");
+    }
   } catch (error) {
     results.hidden = false;
     results.className = "results-state";
@@ -379,6 +379,7 @@ async function submitMessage(text) {
     }
 
     if (data.status === "security_blocked") {
+      securityBlocked = true;
       renderNoPractitioners(data.results_status_message);
       return;
     }
@@ -432,7 +433,6 @@ async function submitMessage(text) {
       return;
     }
 
-    addMessage(texts.complete, "bot");
     await runMatch();
   } catch (error) {
     addMessage(texts.unavailable, "bot");
@@ -457,7 +457,16 @@ input.addEventListener("keydown", (event) => {
 
 quickReplies.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-reply]");
-  if (button) submitMessage(button.dataset.reply);
+  if (!button) return;
+
+  const reply = button.dataset.reply;
+  hideQuickReplies();
+  if (reply === "Non, c'est pour moi" || reply === "Non, c’est pour moi") {
+    addMessage(reply, "user");
+    triggerNativeGps();
+    return;
+  }
+  submitMessage(reply);
 });
 
 resetButton.addEventListener("click", resetAll);
