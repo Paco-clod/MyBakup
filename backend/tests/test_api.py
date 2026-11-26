@@ -74,3 +74,83 @@ def test_unavailable_barcelona_dermatology_returns_no_practitioners() -> None:
 
     assert response.status_code == 200
     assert response.json()["results"] == []
+    assert response.json()["chat_message"] == (
+        "Votre demande est complète, mais aucun praticien local ne correspond "
+        "exactement à ces critères pour le moment."
+    )
+
+
+def test_typed_no_context_switch_returns_gps_action_and_reply_buttons() -> None:
+    response = client.post(
+        "/api/intake",
+        json={
+            "message": "Non",
+            "request": {
+                "location": "Lisbonne",
+                "country": "Portugal",
+                "status": "pending_context_switch",
+                "pending_location": "Doha",
+                "pending_country": "Qatar",
+            },
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["action"] == "trigger_native_gps"
+    assert body["quick_replies"] == []
+    assert body["intake"]["location"] == "Lisbonne"
+
+
+def test_destination_switch_question_returns_quick_replies() -> None:
+    response = client.post(
+        "/api/intake",
+        json={
+            "message": "Je cherche un médecin à Qatar",
+            "request": {
+                "location": "Lisbonne",
+                "country": "Portugal",
+            },
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "pending_context_switch"
+    assert body["quick_replies"] == [
+        "Oui, c'est pour un proche",
+        "Non, c'est pour moi",
+    ]
+
+
+def test_language_question_always_has_quick_replies() -> None:
+    response = client.post(
+        "/api/intake",
+        json={"message": "Je cherche un médecin à Barcelone"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["quick_replies"]
+
+
+def test_gps_success_accepts_coords_payload_key() -> None:
+    response = client.post(
+        "/api/intake",
+        json={
+            "message": "Validation de la position",
+            "request": {
+                "location": "Lisbonne",
+                "country": "Portugal",
+                "status": "pending_context_switch",
+                "pending_location": "Doha",
+                "pending_country": "Qatar",
+            },
+            "gps_verified": True,
+            "coords": {"lat": 25.2854, "lon": 51.531},
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["intake"]["location"] == "Doha"
+    assert body["intake"]["gps_verified"] is True

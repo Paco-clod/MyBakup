@@ -45,7 +45,7 @@ async def intake(payload: IntakeRequest) -> dict[str, object]:
         None if payload.reset else payload.request,
         reset=payload.reset,
         gps_verified=payload.gps_verified,
-        gps_coords=payload.gps_coords,
+        gps_coords=payload.gps_coords or payload.coords,
     )
     questions = {
         "location": "Dans quelle ville êtes-vous actuellement ?",
@@ -56,6 +56,19 @@ async def intake(payload: IntakeRequest) -> dict[str, object]:
         {"field": field, "question": questions[field]}
         for field in result.missing_fields
     ]
+    quick_replies = observability.get("quick_replies") or []
+    if (
+        result.status == "pending_context_switch"
+        and observability.get("action") != "trigger_native_gps"
+        and not quick_replies
+    ):
+        quick_replies = [
+            "Oui, c'est pour un proche",
+            "Non, c'est pour moi",
+        ]
+    elif "language" in result.missing_fields and not quick_replies:
+        quick_replies = ["Français", "Espagnol", "Anglais"]
+
     return {
         "intake": result,
         "missing_questions": missing_questions,
@@ -63,7 +76,7 @@ async def intake(payload: IntakeRequest) -> dict[str, object]:
         "observability": observability,
         "status": observability.get("status", "active"),
         "action": observability.get("action"),
-        "quick_replies": observability.get("quick_replies", []),
+        "quick_replies": quick_replies,
         "chat_message": observability.get("chat_message"),
         "results_status_message": observability.get("results_status_message"),
         "practitioners": observability.get("practitioners"),
@@ -113,11 +126,20 @@ def match(payload: MatchRequest) -> dict[str, object]:
         load_practitioners(),
         coordinates,
     )
+    is_complete = not payload.request.missing_fields
+    chat_message = None
+    if is_complete and not results:
+        chat_message = (
+            "Votre demande est complète, mais aucun praticien local ne correspond "
+            "exactement à ces critères pour le moment."
+        )
     return {
         "emergency": False,
         "emergency_numbers": [],
         "results": results,
         "expanded": expanded,
+        "is_complete": is_complete,
+        "chat_message": chat_message,
     }
 
 

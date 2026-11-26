@@ -103,6 +103,24 @@ def test_destination_switch_pending_then_gps_success() -> None:
     assert gps_metadata["status"] == "active"
 
 
+def test_typed_no_for_pending_switch_requires_native_gps() -> None:
+    service = IntakeService(MockProvider())
+    pending = IntakeResult(
+        location="Lisbonne",
+        country="Portugal",
+        status="pending_context_switch",
+        pending_location="Doha",
+        pending_country="Qatar",
+    )
+
+    result, _, metadata = asyncio.run(service.process("Non", pending))
+
+    assert result.status == "pending_context_switch"
+    assert result.location == "Lisbonne"
+    assert metadata["action"] == "trigger_native_gps"
+    assert metadata["quick_replies"] == []
+
+
 def test_gps_refusal_security_blocks_destination_switch() -> None:
     service = IntakeService(MockProvider())
     previous = IntakeResult(

@@ -72,6 +72,7 @@ class IntakeRequest(BaseModel):
     reset: bool = False
     gps_verified: bool | None = None
     gps_coords: dict[str, float] | None = None
+    coords: dict[str, float] | None = None
 
 
 class MatchRequest(BaseModel):

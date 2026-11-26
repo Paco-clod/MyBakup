@@ -69,8 +69,13 @@ function setBusy(isBusy, label) {
 }
 
 function showQuickReplies(labels) {
+  const replies = labels.filter((label) => typeof label === "string" && label.trim());
+  if (!replies.length) {
+    hideQuickReplies();
+    return;
+  }
   quickReplies.hidden = false;
-  quickReplies.innerHTML = labels.map((label) =>
+  quickReplies.innerHTML = replies.map((label) =>
     `<button type="button" class="quick-reply-chip" data-reply="${escapeHtml(label)}">${escapeHtml(label)}</button>`
   ).join("");
 }
@@ -80,8 +85,8 @@ function hideQuickReplies() {
   quickReplies.innerHTML = "";
 }
 
-function renderNoPractitioners(message) {
-  hideQuickReplies();
+function renderNoPractitioners(message, preserveQuickReplies = false) {
+  if (!preserveQuickReplies) hideQuickReplies();
   emergencyBanner.hidden = true;
   expandedBanner.hidden = true;
   resultCount.hidden = true;
@@ -279,7 +284,11 @@ async function runMatch() {
       renderEmergency(data.emergency_numbers || []);
     } else {
       renderResults(data);
-      if (data.results?.length) addMessage(texts.complete, "bot");
+      if (data.chat_message) {
+        addMessage(data.chat_message, "bot");
+      } else if (data.results?.length) {
+        addMessage(texts.complete, "bot");
+      }
     }
   } catch (error) {
     results.hidden = false;
@@ -290,20 +299,20 @@ async function runMatch() {
   }
 }
 
-async function submitGpsResult(gpsVerified, coords = null) {
+async function submitGpsResult(gpsVerified, coords = null, showBlockedMessage = true) {
   setBusy(true, "Validation de la position...");
   try {
     const data = await postJson("/api/intake", {
       message: gpsVerified ? "Validation GPS de ma nouvelle position" : "Refus de la validation GPS",
       request: currentRequest,
       gps_verified: gpsVerified,
-      gps_coords: coords,
+      coords,
     });
     currentRequest = data.intake;
 
     if (data.status === "security_blocked") {
       securityBlocked = true;
-      addMessage(data.chat_message, "bot");
+      if (showBlockedMessage) addMessage(data.chat_message, "bot");
       renderNoPractitioners(data.results_status_message);
       return;
     }
@@ -313,11 +322,18 @@ async function submitGpsResult(gpsVerified, coords = null) {
       await runMatch();
     }
   } catch {
-    addMessage(texts.unavailable, "bot");
-    results.hidden = false;
-    results.className = "results-state";
-    results.textContent =
-      "Demande non validée : changement de position non vérifié. Aucun praticien disponible.";
+    if (!gpsVerified) {
+      securityBlocked = true;
+      renderNoPractitioners(
+        "Demande non validée : changement de position non vérifié. "
+          + "Cliquez sur « Nouvelle demande » pour recommencer.",
+      );
+    } else {
+      addMessage(texts.unavailable, "bot");
+      results.hidden = false;
+      results.className = "results-state";
+      results.textContent = texts.unavailable;
+    }
   } finally {
     setBusy(false, "");
   }
@@ -325,7 +341,8 @@ async function submitGpsResult(gpsVerified, coords = null) {
 
 function triggerNativeGps() {
   if (!navigator.geolocation) {
-    submitGpsResult(false);
+    showGpsBlockedMessage();
+    submitGpsResult(false, null, false);
     return;
   }
   navigator.geolocation.getCurrentPosition(
@@ -336,13 +353,26 @@ function triggerNativeGps() {
       });
     },
     () => {
-      submitGpsResult(false);
+      showGpsBlockedMessage();
+      submitGpsResult(false, null, false);
     },
     {
       enableHighAccuracy: true,
-      timeout: 10000,
-      maximumAge: 0,
+      timeout: 8000,
     },
+  );
+}
+
+function showGpsBlockedMessage() {
+  securityBlocked = true;
+  addMessage(
+    "Demande non validée : changement de position non vérifié. "
+      + "Cliquez sur « Nouvelle demande » pour recommencer.",
+    "bot",
+  );
+  renderNoPractitioners(
+    "Demande non validée : changement de position non vérifié. "
+      + "Cliquez sur « Nouvelle demande » pour recommencer.",
   );
 }
 
@@ -364,6 +394,9 @@ async function submitMessage(text) {
   addMessage(text.trim(), "user");
   input.value = "";
   hideQuickReplies();
+  const typedNoForPendingSwitch =
+    currentRequest.status === "pending_context_switch"
+    && /^(non|no)(\b|[, .!])/i.test(text.trim());
   setBusy(true, texts.loadingIntake);
 
   try {
@@ -391,6 +424,11 @@ async function submitMessage(text) {
     }
 
     if (data.action === "trigger_native_gps") {
+      hideQuickReplies();
+      triggerNativeGps();
+      return;
+    }
+    if (typedNoForPendingSwitch) {
       triggerNativeGps();
       return;
     }
@@ -405,6 +443,7 @@ async function submitMessage(text) {
         data.status === "security_blocked"
           ? data.results_status_message
           : "Demande non validée : destination hors base. Aucun praticien disponible.",
+        data.status === "pending_context_switch",
       );
       return;
     }
