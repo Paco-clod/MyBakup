@@ -318,10 +318,11 @@ a { color: inherit; }
 .message.user { margin-left: auto; background: var(--navy); color: #FFFFFF; border-bottom-right-radius: 4px; }
 
 .quick-replies-bar {
+  position: static;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 6px 0;
+  margin-bottom: 8px;
 }
 #quick-replies:not([hidden]) { display: flex; }
 .quick-reply-chip {
@@ -356,14 +357,15 @@ a { color: inherit; }
 
 .composer-textarea {
   width: 100%;
-  height: 78px;
-  border: none !important;
-  outline: none !important;
-  resize: none !important;
-  background: transparent;
-  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
+  height: 58px;
+  min-height: 58px;
   font-size: 13px;
-  line-height: 1.4;
+  line-height: 1.38;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  font-family: inherit;
   color: #1E293B;
   padding: 0;
   margin: 0;
