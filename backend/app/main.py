@@ -9,7 +9,13 @@ from fastapi.staticfiles import StaticFiles
 from app.config import settings
 from app.intake.mistral_provider import MistralProvider
 from app.intake.mock_provider import MockProvider
-from app.intake.service import IntakeService
+from app.intake.service import (
+    DELAY_PROMPTS,
+    LANGUAGE_QUESTIONS,
+    LANGUAGE_QUICK_REPLIES,
+    LOCATION_QUESTIONS,
+    IntakeService,
+)
 from app.matching.engine import MatchingEngine
 from app.practitioner_store import load_practitioners
 from app.referentials import load_cities
@@ -47,13 +53,11 @@ async def intake(payload: IntakeRequest) -> dict[str, object]:
         gps_verified=payload.gps_verified,
         gps_coords=payload.gps_coords or payload.coords,
     )
+    language = result.detected_language or "fr"
     questions = {
-        "location": "Dans quelle ville êtes-vous actuellement ?",
-        "delay": (
-            "Pour quand souhaitez-vous ce rendez-vous (tout de suite, dans les 5 heures, "
-            "dans la journée, ou un créneau précis) ?"
-        ),
-        "language": "Souhaitez-vous confirmer la langue du praticien ?",
+        "location": LOCATION_QUESTIONS[language],
+        "delay": DELAY_PROMPTS[language],
+        "language": LANGUAGE_QUESTIONS[language],
     }
     missing_questions = [
         {"field": field, "question": questions[field]}
@@ -70,10 +74,11 @@ async def intake(payload: IntakeRequest) -> dict[str, object]:
             "Non, c'est pour moi",
         ]
     elif "language" in result.missing_fields and not quick_replies:
-        quick_replies = ["Français", "Espagnol", "Anglais"]
+        quick_replies = LANGUAGE_QUICK_REPLIES[language]
 
     return {
         "intake": result,
+        "detected_language": result.detected_language,
         "missing_questions": missing_questions,
         "emergency_numbers": emergency_numbers,
         "observability": observability,

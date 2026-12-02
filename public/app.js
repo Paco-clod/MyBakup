@@ -341,32 +341,46 @@ async function submitGpsResult(gpsVerified, coords = null, showBlockedMessage = 
 
 function triggerNativeGps() {
   if (!navigator.geolocation) {
-    showGpsBlockedMessage();
-    submitGpsResult(false, null, false);
+    rejectGps("La géolocalisation n'est pas prise en charge par ce navigateur.");
     return;
   }
-  navigator.geolocation.getCurrentPosition(
-    (position) => {
-      submitGpsResult(true, {
-        lat: position.coords.latitude,
-        lon: position.coords.longitude,
-      });
-    },
-    () => {
-      showGpsBlockedMessage();
-      submitGpsResult(false, null, false);
-    },
-    {
-      enableHighAccuracy: true,
-      timeout: 8000,
-    },
-  );
+  try {
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        submitGpsResult(true, {
+          lat: position.coords.latitude,
+          lon: position.coords.longitude,
+        });
+      },
+      (error) => {
+        const errorMessages = {
+          1: "L'accès à la position a été refusé.",
+          2: "La position actuelle n'est pas disponible.",
+          3: "La demande de position a expiré.",
+        };
+        rejectGps(
+          errorMessages[error.code] || "La position n'a pas pu être vérifiée.",
+        );
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 8000,
+      },
+    );
+  } catch {
+    rejectGps("La position n'a pas pu être vérifiée.");
+  }
 }
 
-function showGpsBlockedMessage() {
+function rejectGps(reason) {
+  showGpsBlockedMessage(reason);
+  submitGpsResult(false, null, false);
+}
+
+function showGpsBlockedMessage(reason = "") {
   securityBlocked = true;
   addMessage(
-    "Demande non validée : changement de position non vérifié. "
+    `${reason ? `${reason} ` : ""}Demande non validée : changement de position non vérifié. `
       + "Cliquez sur « Nouvelle demande » pour recommencer.",
     "bot",
   );
@@ -378,9 +392,11 @@ function showGpsBlockedMessage() {
 
 async function submitMessage(text) {
   if (busy || !text.trim()) return;
+  const submittedText = text.trim();
+  input.value = "";
+  stopDictation();
   if (securityBlocked) {
-    addMessage(text.trim(), "user");
-    input.value = "";
+    addMessage(submittedText, "user");
     hideQuickReplies();
     addMessage(
       "Demande non validée : changement de position non vérifié. Cliquez sur « Nouvelle demande » pour recommencer.",
@@ -391,17 +407,16 @@ async function submitMessage(text) {
     );
     return;
   }
-  addMessage(text.trim(), "user");
-  input.value = "";
+  addMessage(submittedText, "user");
   hideQuickReplies();
   const typedNoForPendingSwitch =
     currentRequest.status === "pending_context_switch"
-    && /^(non|no)(\b|[, .!])/i.test(text.trim());
+    && /^(?:non|no|nao|nein|لا)(?:\b|[\s,.!]|$)/i.test(submittedText);
   setBusy(true, texts.loadingIntake);
 
   try {
     const data = await postJson("/api/intake", {
-      message: text,
+      message: submittedText,
       request: currentRequest,
       reset: false,
     });
@@ -414,6 +429,11 @@ async function submitMessage(text) {
     if (data.status === "security_blocked") {
       securityBlocked = true;
       renderNoPractitioners(data.results_status_message);
+      return;
+    }
+
+    if (data.status === "destination_unavailable") {
+      renderNoPractitioners(data.chat_message);
       return;
     }
 
@@ -436,13 +456,11 @@ async function submitMessage(text) {
     if (
       data.status === "pending_context_switch"
       || data.status === "security_blocked"
-      || data.intake?.location === "Doha"
-      && data.intake?.country === "Qatar"
     ) {
       renderNoPractitioners(
         data.status === "security_blocked"
           ? data.results_status_message
-          : "Demande non validée : destination hors base. Aucun praticien disponible.",
+          : data.chat_message,
         data.status === "pending_context_switch",
       );
       return;
@@ -505,7 +523,19 @@ quickReplies.addEventListener("click", (event) => {
 
   const reply = button.dataset.reply;
   hideQuickReplies();
-  if (reply === "Non, c'est pour moi" || reply === "Non, c’est pour moi") {
+  if ([
+    "Non, c'est pour moi",
+    "Non, c’est pour moi",
+    "No, it's for me",
+    "No, it’s for me",
+    "No, es para mí",
+    "No, è per me",
+    "Não, é para mim",
+    "Nein, es ist für mich",
+    "لا، إنه لي",
+  ].includes(reply)) {
+    input.value = "";
+    stopDictation();
     addMessage(reply, "user");
     triggerNativeGps();
     return;

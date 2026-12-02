@@ -25,6 +25,7 @@ class IntakeResult(BaseModel):
     gps_verified: bool | None = None
     gps_coords: dict[str, float] | None = None
     preferred_language: str | None = None
+    detected_language: str | None = None
     security_blocked: bool = False
 
 

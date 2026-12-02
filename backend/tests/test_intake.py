@@ -3,7 +3,7 @@ import asyncio
 import pytest
 
 from app.intake.mock_provider import MockProvider
-from app.intake.service import IntakeService
+from app.intake.service import IntakeService, detect_message_language
 from app.schemas import IntakeResult
 
 
@@ -26,6 +26,22 @@ def test_missing_location_and_delay_add_questions() -> None:
     assert "location" in request.missing_fields
     assert "delay" in request.missing_fields
     assert request.specialty == "pediatrics"
+
+
+@pytest.mark.parametrize(
+    ("message", "language"),
+    [
+        ("Je cherche un médecin à Paris", "fr"),
+        ("I am in Lisbon now and need a doctor", "en"),
+        ("Estoy en Madrid y necesito un médico", "es"),
+        ("Sono a Roma e cerco un medico", "it"),
+        ("Estou em Lisboa e preciso de um médico", "pt"),
+        ("Ich bin in Berlin und brauche einen Arzt", "de"),
+        ("أحتاج إلى طبيب في الدوحة", "ar"),
+    ],
+)
+def test_detects_user_message_language(message: str, language: str) -> None:
+    assert detect_message_language(message) == language
 
 
 def test_emergency_resets_for_normal_follow_up() -> None:
@@ -86,7 +102,7 @@ def test_destination_switch_pending_then_gps_success() -> None:
         specialty="pediatrics",
     )
     pending, _, pending_metadata = asyncio.run(
-        service.process("Je cherche un médecin à Qatar", previous)
+        service.process("Je cherche un médecin à Madrid", previous)
     )
     assert pending.status == "pending_context_switch"
     assert "Oui, c'est pour un proche" in pending_metadata["quick_replies"]
@@ -100,7 +116,7 @@ def test_destination_switch_pending_then_gps_success() -> None:
         )
     )
     assert gps_result.status == "active"
-    assert gps_result.location == "Doha"
+    assert gps_result.location == "Madrid"
     assert gps_result.gps_verified is True
     assert gps_metadata["status"] == "active"
 
@@ -241,19 +257,50 @@ def test_barcelona_dermatology_for_tomorrow() -> None:
     assert result.delay == "demain"
 
 
-def test_lisbon_to_qatar_switch_clears_practitioners() -> None:
+def test_unsupported_destination_is_rejected_without_follow_up_questions() -> None:
     service = IntakeService(MockProvider())
     previous = IntakeResult(
         location="Lisbonne",
         country="Portugal",
         specialty="pediatrics",
     )
-    pending, _, metadata = asyncio.run(
-        service.process("Je suis maintenant à Qatar", previous)
+    result, _, metadata = asyncio.run(
+        service.process("I am in Doha now, I want to see a nurse today.", previous)
     )
-    assert pending.status == "pending_context_switch"
-    assert pending.pending_location == "Doha"
+    assert result.status == "destination_unavailable"
+    assert result.location == "Doha"
+    assert result.detected_language == "en"
+    assert result.missing_fields == []
+    assert metadata["chat_message"] == (
+        "Sorry, Doha is not yet covered by our local practitioner network."
+    )
     assert metadata["practitioners"] == []
+
+
+def test_english_message_gets_english_questions_independent_of_ui_locale() -> None:
+    service = IntakeService(MockProvider())
+    result, _, metadata = asyncio.run(
+        service.process("I am in Lisbon now, I want to see a nurse today.")
+    )
+    assert result.detected_language == "en"
+    assert metadata["status"] == "language_confirmation"
+    assert metadata["chat_message"].startswith(
+        "Would you like a practitioner who speaks English (the language of your message)"
+    )
+    assert metadata["quick_replies"][0] == "English"
+
+
+@pytest.mark.parametrize("message", ["anglais", "english", "je veux l'anglais"])
+def test_user_language_correction_updates_preference_without_blocking(
+    message: str,
+) -> None:
+    service = IntakeService(MockProvider())
+    initial, _, _ = asyncio.run(service.process("I am in Lisbon now, I need a nurse today."))
+    corrected, _, _ = asyncio.run(service.process(message, initial))
+    assert corrected.language == "en"
+    assert corrected.preferred_language == "en"
+    assert corrected.language_confirmed is True
+    assert "language" not in corrected.missing_fields
 
 
 def test_barcelona_language_replies_are_prioritized() -> None:

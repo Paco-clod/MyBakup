@@ -1,7 +1,9 @@
 """Service applicatif de garde-fou, extraction et normalisation."""
 
+import re
 import time
 import unicodedata
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -9,6 +11,7 @@ import yaml
 
 from app.intake.provider import LLMProvider
 from app.observability import log_intake_event
+from app.practitioner_store import load_practitioners
 from app.referentials import load_cities, load_languages, load_specialties
 from app.schemas import IntakeResult
 
@@ -35,6 +38,11 @@ DELAY_PROMPTS = {
         "Para quando deseja esta consulta (imediatamente, dentro de 5 horas, durante "
         "o dia ou num horário específico)?"
     ),
+    "de": (
+        "Wann möchten Sie den Termin (sofort, innerhalb von 5 Stunden, heute oder "
+        "zu einer bestimmten Zeit)?"
+    ),
+    "ar": "متى ترغب في هذا الموعد (فورًا، خلال 5 ساعات، اليوم، أم في وقت محدد)؟",
 }
 DELAY_QUICK_REPLIES = {
     "fr": ["Tout de suite (< 1h)", "Dans les 5 heures", "Dans la journée", "Demain"],
@@ -42,24 +50,410 @@ DELAY_QUICK_REPLIES = {
     "es": ["Ahora mismo (< 1 h)", "Dentro de 5 horas", "Durante el día", "Mañana"],
     "it": ["Subito (< 1 ora)", "Entro 5 ore", "In giornata", "Domani"],
     "pt": ["Imediatamente (< 1 h)", "Dentro de 5 horas", "Durante o dia", "Amanhã"],
+    "de": ["Sofort (< 1 Std.)", "Innerhalb von 5 Stunden", "Heute", "Morgen"],
+    "ar": ["فورًا (أقل من ساعة)", "خلال 5 ساعات", "اليوم", "غدًا"],
+}
+
+LANGUAGE_NAMES = {
+    "fr": {
+        "fr": "Français",
+        "en": "Anglais",
+        "es": "Espagnol",
+        "it": "Italien",
+        "pt": "Portugais",
+        "de": "Allemand",
+        "ar": "Arabe",
+    },
+    "en": {
+        "fr": "French",
+        "en": "English",
+        "es": "Spanish",
+        "it": "Italian",
+        "pt": "Portuguese",
+        "de": "German",
+        "ar": "Arabic",
+    },
+    "es": {
+        "fr": "francés",
+        "en": "inglés",
+        "es": "español",
+        "it": "italiano",
+        "pt": "portugués",
+        "de": "alemán",
+        "ar": "árabe",
+    },
+    "it": {
+        "fr": "francese",
+        "en": "inglese",
+        "es": "spagnolo",
+        "it": "italiano",
+        "pt": "portoghese",
+        "de": "tedesco",
+        "ar": "arabo",
+    },
+    "pt": {
+        "fr": "francês",
+        "en": "inglês",
+        "es": "espanhol",
+        "it": "italiano",
+        "pt": "português",
+        "de": "alemão",
+        "ar": "árabe",
+    },
+    "de": {
+        "fr": "Französisch",
+        "en": "Englisch",
+        "es": "Spanisch",
+        "it": "Italienisch",
+        "pt": "Portugiesisch",
+        "de": "Deutsch",
+        "ar": "Arabisch",
+    },
+    "ar": {
+        "fr": "الفرنسية",
+        "en": "الإنجليزية",
+        "es": "الإسبانية",
+        "it": "الإيطالية",
+        "pt": "البرتغالية",
+        "de": "الألمانية",
+        "ar": "العربية",
+    },
+}
+
+LANGUAGE_QUICK_REPLIES = {
+    "fr": [
+        "Français",
+        "Anglais",
+        "Espagnol",
+        "Italien",
+        "Portugais",
+        "Allemand",
+        "Arabe",
+    ],
+    "en": ["French", "English", "Spanish", "Italian", "Portuguese", "German", "Arabic"],
+    "es": ["Francés", "Inglés", "Español", "Italiano", "Portugués", "Alemán", "Árabe"],
+    "it": ["Francese", "Inglese", "Spagnolo", "Italiano", "Portoghese", "Tedesco", "Arabo"],
+    "pt": ["Francês", "Inglês", "Espanhol", "Italiano", "Português", "Alemão", "Árabe"],
+    "de": [
+        "Französisch",
+        "Englisch",
+        "Spanisch",
+        "Italienisch",
+        "Portugiesisch",
+        "Deutsch",
+        "Arabisch",
+    ],
+    "ar": [
+        "الفرنسية",
+        "الإنجليزية",
+        "الإسبانية",
+        "الإيطالية",
+        "البرتغالية",
+        "الألمانية",
+        "العربية",
+    ],
+}
+
+LOCATION_QUESTIONS = {
+    "fr": "Dans quelle ville êtes-vous actuellement ?",
+    "en": "Which city are you currently in?",
+    "es": "¿En qué ciudad se encuentra actualmente?",
+    "it": "In quale città si trova attualmente?",
+    "pt": "Em que cidade se encontra atualmente?",
+    "de": "In welcher Stadt befinden Sie sich derzeit?",
+    "ar": "في أي مدينة تقيم حاليًا؟",
+}
+
+LANGUAGE_QUESTIONS = {
+    "fr": "Souhaitez-vous confirmer la langue du praticien ?",
+    "en": "Would you like to confirm the practitioner's language?",
+    "es": "¿Desea confirmar el idioma del profesional?",
+    "it": "Desidera confermare la lingua del professionista?",
+    "pt": "Deseja confirmar o idioma do profissional?",
+    "de": "Möchten Sie die Sprache des Behandlers bestätigen?",
+    "ar": "هل ترغب في تأكيد لغة مقدم الرعاية؟",
+}
+
+LANGUAGE_PROMPTS = {
+    "fr": (
+        "Souhaitez-vous un praticien parlant {detected} (langue de votre message)"
+        "{local}, ou une autre langue ?"
+    ),
+    "en": (
+        "Would you like a practitioner who speaks {detected} "
+        "(the language of your message){local}, or another language?"
+    ),
+    "es": (
+        "¿Desea un profesional que hable {detected} (el idioma de su mensaje)"
+        "{local}, u otro idioma?"
+    ),
+    "it": (
+        "Desidera un professionista che parli {detected} (la lingua del suo "
+        "messaggio){local}, o un'altra lingua?"
+    ),
+    "pt": (
+        "Deseja um profissional que fale {detected} (o idioma da sua mensagem)"
+        "{local}, ou outro idioma?"
+    ),
+    "de": (
+        "Möchten Sie eine Fachkraft, die {detected} spricht (die Sprache Ihrer "
+        "Nachricht){local}, oder eine andere Sprache?"
+    ),
+    "ar": "هل ترغب في مقدم رعاية يتحدث {detected} (لغة رسالتك){local}، أم لغة أخرى؟",
+}
+LOCAL_LANGUAGE_LABELS = {
+    "fr": "langue locale à {city}",
+    "en": "local language in {city}",
+    "es": "idioma local en {city}",
+    "it": "lingua locale a {city}",
+    "pt": "idioma local em {city}",
+    "de": "lokale Sprache in {city}",
+    "ar": "اللغة المحلية في {city}",
+}
+
+UNSUPPORTED_DESTINATION_MESSAGES = {
+    "fr": ("Désolé, {city} n'est pas encore couvert par notre réseau de praticiens locaux."),
+    "en": "Sorry, {city} is not yet covered by our local practitioner network.",
+    "es": "Lo sentimos, nuestra red de profesionales locales aún no cubre {city}.",
+    "it": ("Spiacenti, {city} non è ancora coperta dalla nostra rete di professionisti locali."),
+    "pt": ("Lamentamos, {city} ainda não está coberta pela nossa rede de profissionais locais."),
+    "de": "Leider wird {city} noch nicht von unserem lokalen Ärztenetzwerk abgedeckt.",
+    "ar": "عذرًا، لا تشمل شبكة مقدمي الرعاية المحليين لدينا مدينة {city} حتى الآن.",
+}
+
+CONTEXT_SWITCH_PROMPTS = {
+    "fr": (
+        "Vous aviez une recherche en cours pour {current}. Cette nouvelle demande à "
+        "{destination} concerne-t-elle un proche sur place ?"
+    ),
+    "en": (
+        "You already had an active search for {current}. Is this new request in "
+        "{destination} for a relative on site?"
+    ),
+    "es": (
+        "Ya tenía una búsqueda activa en {current}. ¿Esta nueva solicitud en "
+        "{destination} es para un familiar que está allí?"
+    ),
+    "it": (
+        "Aveva già una ricerca attiva per {current}. Questa nuova richiesta a "
+        "{destination} riguarda un familiare sul posto?"
+    ),
+    "pt": (
+        "Já tinha uma pesquisa ativa para {current}. Este novo pedido em "
+        "{destination} é para um familiar que está no local?"
+    ),
+    "de": (
+        "Sie hatten bereits eine aktive Suche für {current}. Betrifft diese neue "
+        "Anfrage in {destination} einen Angehörigen vor Ort?"
+    ),
+    "ar": (
+        "لديك بالفعل عملية بحث نشطة في {current}. هل هذا الطلب الجديد في {destination} "
+        "يخص أحد أقاربك هناك؟"
+    ),
+}
+CONTEXT_SWITCH_REPLIES = {
+    "fr": ["Oui, c'est pour un proche", "Non, c'est pour moi"],
+    "en": ["Yes, it's for a relative", "No, it's for me"],
+    "es": ["Sí, es para un familiar", "No, es para mí"],
+    "it": ["Sì, è per un familiare", "No, è per me"],
+    "pt": ["Sim, é para um familiar", "Não, é para mim"],
+    "de": ["Ja, es ist für einen Angehörigen", "Nein, es ist für mich"],
+    "ar": ["نعم، إنه لأحد الأقارب", "لا، إنه لي"],
+}
+GPS_BLOCKED_MESSAGES = {
+    "fr": (
+        "Demande non validée : changement de position non vérifié. "
+        "Cliquez sur « Nouvelle demande » pour recommencer."
+    ),
+    "en": (
+        "Request not validated: the location change could not be verified. "
+        "Click “New request” to start again."
+    ),
+    "es": (
+        "Solicitud no validada: no se pudo verificar el cambio de ubicación. "
+        "Haga clic en «Nueva solicitud» para empezar de nuevo."
+    ),
+    "it": (
+        "Richiesta non convalidata: non è stato possibile verificare il cambio di "
+        "posizione. Fai clic su «Nuova richiesta» per ricominciare."
+    ),
+    "pt": (
+        "Pedido não validado: não foi possível verificar a alteração da localização. "
+        "Clique em «Novo pedido» para recomeçar."
+    ),
+    "de": (
+        "Anfrage nicht bestätigt: Der Standortwechsel konnte nicht überprüft werden. "
+        "Klicken Sie auf „Neue Anfrage“, um neu zu beginnen."
+    ),
+    "ar": ("لم يتم التحقق من الطلب: تعذر تأكيد تغيير الموقع. انقر على «طلب جديد» للبدء من جديد."),
+}
+
+LANGUAGE_ALIASES = {
+    "fr": ("français", "francais", "french"),
+    "en": (
+        "anglais",
+        "anglaise",
+        "english",
+        "inglés",
+        "inglese",
+        "inglês",
+        "englisch",
+    ),
+    "es": ("espagnol", "español", "espanol", "spanish", "spanisch"),
+    "it": ("italien", "italiano", "italian", "italienisch"),
+    "pt": (
+        "portugais",
+        "português",
+        "portugues",
+        "portuguese",
+        "portugiesisch",
+    ),
+    "de": ("allemand", "deutsch", "german", "alemán", "alemao"),
+    "ar": ("arabe", "arabic", "árabe", "عربي", "العربية"),
+}
+
+LANGUAGE_MARKERS = {
+    "fr": {
+        "je",
+        "suis",
+        "cherche",
+        "besoin",
+        "médecin",
+        "pour",
+        "mon",
+        "ma",
+        "parle",
+        "aujourd'hui",
+        "ville",
+        "voudrais",
+        "créneau",
+        "enfant",
+        "fièvre",
+    },
+    "en": {
+        "i",
+        "am",
+        "the",
+        "and",
+        "is",
+        "in",
+        "now",
+        "want",
+        "need",
+        "see",
+        "today",
+        "nurse",
+        "doctor",
+        "my",
+        "with",
+        "for",
+        "speak",
+        "looking",
+        "appointment",
+        "city",
+    },
+    "es": {
+        "estoy",
+        "busco",
+        "necesito",
+        "quiero",
+        "médico",
+        "hoy",
+        "mi",
+        "para",
+        "una",
+        "con",
+        "ciudad",
+        "hablo",
+        "cita",
+    },
+    "it": {
+        "sono",
+        "cerco",
+        "medico",
+        "oggi",
+        "voglio",
+        "ho",
+        "bisogno",
+        "mio",
+        "mia",
+        "per",
+        "con",
+        "città",
+        "appuntamento",
+    },
+    "pt": {
+        "estou",
+        "procuro",
+        "preciso",
+        "médico",
+        "hoje",
+        "quero",
+        "meu",
+        "minha",
+        "para",
+        "com",
+        "cidade",
+        "consulta",
+    },
+    "de": {
+        "ich",
+        "bin",
+        "suche",
+        "brauche",
+        "arzt",
+        "ärztin",
+        "heute",
+        "möchte",
+        "mein",
+        "meine",
+        "für",
+        "mit",
+        "stadt",
+        "termin",
+    },
 }
 
 
-def _message_language(message: str) -> str:
-    """Devine la langue de conversation pour adapter les réponses rapides."""
+@lru_cache(maxsize=1)
+def _covered_cities() -> frozenset[str]:
+    return frozenset(
+        normalize(practitioner.city) for practitioner in load_practitioners() if practitioner.active
+    )
+
+
+def detect_message_language(message: str) -> str | None:
+    """Détecte la langue du texte utilisateur sans dépendre de l'interface."""
+    if any("\u0600" <= char <= "\u06ff" for char in message):
+        return "ar"
     value = normalize(message)
-    if any(
-        term in value
-        for term in ("english", "we speak", "i speak", "for my", "my child")
-    ):
-        return "en"
-    if any(term in value for term in ("espanol", "spanish", "hablamos", "hablo")):
-        return "es"
-    if any(term in value for term in ("italiano", "italian", "parliamo", "parlo")):
-        return "it"
-    if any(term in value for term in ("portugues", "portuguese", "falamos", "falo")):
-        return "pt"
-    return "fr"
+    for language, aliases in LANGUAGE_ALIASES.items():
+        if value.strip() in {normalize(alias) for alias in aliases}:
+            return language
+    words = set(value.split())
+    scores = {
+        language: len(words & {normalize(marker) for marker in markers})
+        for language, markers in LANGUAGE_MARKERS.items()
+    }
+    best_language = max(scores, key=scores.get)
+    if scores[best_language]:
+        return best_language
+    for language, aliases in LANGUAGE_ALIASES.items():
+        if any(normalize(alias) in value for alias in aliases):
+            return language
+    return None
+
+
+def _selected_language(message: str) -> str | None:
+    value = normalize(message)
+    for language, aliases in LANGUAGE_ALIASES.items():
+        if any(normalize(alias) in value for alias in aliases):
+            return language
+    return None
+
+
+def _is_covered_destination(city: str) -> bool:
+    return normalize(city) in _covered_cities()
 
 
 def normalize(text: str) -> str:
@@ -93,6 +487,18 @@ class IntakeService:
             aliases = [normalize(city), *[normalize(alias) for alias in details["aliases"]]]
             if any(alias in value for alias in aliases):
                 return city, details["country"]
+        unknown_city = re.search(
+            r"\b(?:in|at|to|à|a|en|em|bei|nach)\s+"
+            r"([A-ZÀ-ÖØ-Þ][\wÀ-ÿ'’-]*(?:\s+[A-ZÀ-ÖØ-Þ][\wÀ-ÿ'’-]*)?)",
+            message,
+        )
+        if unknown_city:
+            city_name = unknown_city.group(1)
+            language_terms = {
+                normalize(alias) for aliases in LANGUAGE_ALIASES.values() for alias in aliases
+            }
+            if normalize(city_name) not in language_terms:
+                return city_name, None
         return None, None
 
     def detect_relation(self, message: str) -> str | None:
@@ -128,6 +534,15 @@ class IntakeService:
         start = time.perf_counter()
         if reset:
             previous = None
+        detected_language = (
+            previous.detected_language
+            if gps_verified is not None and previous and previous.detected_language
+            else detect_message_language(message)
+            or (previous.detected_language if previous else None)
+            or "fr"
+        )
+        if previous:
+            previous = previous.model_copy(update={"detected_language": detected_language})
 
         if previous and previous.security_blocked:
             result = previous.model_copy(
@@ -144,14 +559,8 @@ class IntakeService:
                     "status": "security_blocked",
                     "action": None,
                     "quick_replies": [],
-                    "chat_message": (
-                        "Demande non validée : changement de position non vérifié. "
-                        "Cliquez sur « Nouvelle demande » pour recommencer."
-                    ),
-                    "results_status_message": (
-                        "Demande non validée : changement de position non vérifié. "
-                        "Cliquez sur « Nouvelle demande » pour recommencer."
-                    ),
+                    "chat_message": GPS_BLOCKED_MESSAGES[detected_language],
+                    "results_status_message": GPS_BLOCKED_MESSAGES[detected_language],
                     "practitioners": [],
                 }
             )
@@ -182,14 +591,8 @@ class IntakeService:
                     "status": "security_blocked",
                     "action": None,
                     "quick_replies": [],
-                    "chat_message": (
-                        "Demande non validée : changement de position non vérifié. "
-                        "Cliquez sur « Nouvelle demande » pour recommencer."
-                    ),
-                    "results_status_message": (
-                        "Demande non validée : changement de position non vérifié. "
-                        "Cliquez sur « Nouvelle demande » pour recommencer."
-                    ),
+                    "chat_message": GPS_BLOCKED_MESSAGES[detected_language],
+                    "results_status_message": GPS_BLOCKED_MESSAGES[detected_language],
                     "practitioners": [],
                 }
             )
@@ -224,10 +627,9 @@ class IntakeService:
 
         normalized_message = normalize(message)
         if previous and previous.status == "pending_context_switch":
-            if (
-                "oui" in normalized_message
-                or "yes" in normalized_message
-                or "proche" in normalized_message
+            if re.search(r"\b(oui|yes|si|sim|ja|نعم)\b", normalized_message) or any(
+                term in normalized_message
+                for term in ("proche", "relative", "familiar", "familiare", "angehorigen")
             ):
                 result = previous.model_copy(
                     update={
@@ -253,10 +655,9 @@ class IntakeService:
                 log_intake_event(observability)
                 return result, [], observability
 
-            if (
-                "non" in normalized_message
-                or "no" in normalized_message
-                or "pour moi" in normalized_message
+            if re.match(r"^(non|no|nao|nein|لا)\b", normalized_message) or any(
+                term in normalized_message
+                for term in ("pour moi", "for me", "para mi", "per me", "para mim")
             ):
                 observability = self._observability(start)
                 observability.update(
@@ -314,6 +715,33 @@ class IntakeService:
             return result, emergency_numbers, observability
 
         destination, destination_country = self.find_destination(message)
+        if destination and not _is_covered_destination(destination):
+            result = (previous or IntakeResult()).model_copy(
+                update={
+                    "location": destination,
+                    "country": destination_country,
+                    "status": "destination_unavailable",
+                    "pending_location": None,
+                    "pending_country": None,
+                    "missing_fields": [],
+                    "detected_language": detected_language,
+                }
+            )
+            observability = self._observability(start)
+            observability.update(
+                {
+                    "status": "destination_unavailable",
+                    "action": None,
+                    "quick_replies": [],
+                    "chat_message": UNSUPPORTED_DESTINATION_MESSAGES[detected_language].format(
+                        city=destination
+                    ),
+                    "practitioners": [],
+                }
+            )
+            log_intake_event(observability)
+            return result, [], observability
+
         if destination and previous and previous.location and previous.location != destination:
             relation = previous.patient_relation or self.detect_relation(message)
             if relation in {"child", "relative", "other"}:
@@ -352,22 +780,10 @@ class IntakeService:
                 {
                     "status": "pending_context_switch",
                     "action": None,
-                    "quick_replies": [
-                        "Oui, c'est pour un proche",
-                        "Non, c'est pour moi",
-                    ],
-                    "chat_message": (
-                        f"You already had an active search for {previous.location}. "
-                        f"Is this new request in {destination} for a relative on site?"
-                        if any(
-                            term in normalized_message
-                            for term in (" for ", " you ", " speak ", " english ")
-                        )
-                        else (
-                            f"Vous aviez une recherche en cours pour {previous.location}. "
-                            f"Cette nouvelle demande à {destination} "
-                            "concerne-t-elle un proche sur place ?"
-                        )
+                    "quick_replies": CONTEXT_SWITCH_REPLIES[detected_language],
+                    "chat_message": CONTEXT_SWITCH_PROMPTS[detected_language].format(
+                        current=previous.location,
+                        destination=destination,
                     ),
                     "practitioners": [],
                 }
@@ -375,28 +791,52 @@ class IntakeService:
             log_intake_event(observability)
             return result, [], observability
 
-        language_labels = {
-            "fr": "Français",
-            "en": "Anglais",
-            "es": "Espagnol",
-            "it": "Italien",
-            "pt": "Portugais",
-        }
-        if previous and previous.status == "active":
-            for language_code, language_label in language_labels.items():
-                if (
-                    normalize(language_label) in normalized_message
-                    or normalized_message.strip() == normalize(language_label)
-                ):
-                    previous = previous.model_copy(
-                        update={
-                            "language": language_code,
-                            "language_confirmed": True,
-                        }
-                    )
+        selected_language = _selected_language(message)
+        if previous and selected_language:
+            previous = previous.model_copy(
+                update={
+                    "language": selected_language,
+                    "preferred_language": selected_language,
+                    "language_confirmed": True,
+                    "detected_language": detected_language,
+                }
+            )
 
         self.calls += 1
         result = await self.provider.extract(message, previous)
+        result.detected_language = detected_language
+        if previous and selected_language:
+            result = result.model_copy(
+                update={
+                    "language": selected_language,
+                    "preferred_language": selected_language,
+                    "language_confirmed": True,
+                }
+            )
+
+        if result.location and not _is_covered_destination(result.location):
+            result = result.model_copy(
+                update={
+                    "country": result.country,
+                    "status": "destination_unavailable",
+                    "missing_fields": [],
+                    "detected_language": detected_language,
+                }
+            )
+            observability = self._observability(start)
+            observability.update(
+                {
+                    "status": "destination_unavailable",
+                    "action": None,
+                    "quick_replies": [],
+                    "chat_message": UNSUPPORTED_DESTINATION_MESSAGES[detected_language].format(
+                        city=result.location
+                    ),
+                    "practitioners": [],
+                }
+            )
+            log_intake_event(observability)
+            return result, [], observability
 
         if result.language not in load_languages():
             result.language = None
@@ -413,7 +853,7 @@ class IntakeService:
         result.missing_fields = missing
         observability = self._observability(start)
         if "delay" in missing:
-            message_language = _message_language(message)
+            message_language = detected_language
             observability.update(
                 {
                     "status": "delay_confirmation",
@@ -423,7 +863,7 @@ class IntakeService:
                 }
             )
         elif "language" in missing:
-            message_language = _message_language(message)
+            message_language = detected_language
             country_to_language = {
                 "Espagne": "es",
                 "Portugal": "pt",
@@ -445,28 +885,23 @@ class IntakeService:
                 "pt",
                 "de",
             ):
-                if code and code in language_labels and code not in ordered_codes:
+                if code and code in LANGUAGE_NAMES[message_language] and code not in ordered_codes:
                     ordered_codes.append(code)
-            quick_replies = [language_labels[code] for code in ordered_codes]
+            quick_replies = [LANGUAGE_NAMES[message_language][code] for code in ordered_codes]
 
             destination_name = result.location or "la destination"
-            detected_label = language_labels[message_language]
-            local_label = (
-                language_labels[local_language_code]
-                if local_language_code in language_labels
-                else None
+            detected_label = LANGUAGE_NAMES[message_language][message_language]
+            local_clause = ""
+            if local_language_code:
+                local_name = LANGUAGE_NAMES[message_language][local_language_code]
+                local_description = LOCAL_LANGUAGE_LABELS[message_language].format(
+                    city=destination_name
+                )
+                local_clause = f", {local_name} ({local_description})"
+            chat_message = LANGUAGE_PROMPTS[message_language].format(
+                detected=detected_label,
+                local=local_clause,
             )
-            if local_label:
-                chat_message = (
-                    f"Souhaitez-vous un praticien parlant {detected_label} "
-                    f"(langue de votre message), {local_label} "
-                    f"(langue locale à {destination_name}), ou une autre langue ?"
-                )
-            else:
-                chat_message = (
-                    f"Souhaitez-vous un praticien parlant {detected_label} "
-                    "(langue de votre message), ou préférez-vous une autre langue ?"
-                )
             observability.update(
                 {
                     "status": "language_confirmation",

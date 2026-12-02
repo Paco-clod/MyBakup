@@ -117,7 +117,7 @@ def test_destination_switch_question_returns_quick_replies() -> None:
     response = client.post(
         "/api/intake",
         json={
-            "message": "Je cherche un médecin à Qatar",
+            "message": "Je cherche un médecin à Madrid",
             "request": {
                 "location": "Lisbonne",
                 "country": "Portugal",
@@ -142,6 +142,47 @@ def test_language_question_always_has_quick_replies() -> None:
 
     assert response.status_code == 200
     assert response.json()["quick_replies"]
+
+
+def test_english_intake_questions_follow_message_language() -> None:
+    response = client.post(
+        "/api/intake",
+        json={"message": "I am in Lisbon now, I want to see a nurse today."},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["detected_language"] == "en"
+    assert body["intake"]["detected_language"] == "en"
+    assert body["chat_message"].startswith("Would you like a practitioner who speaks English")
+    assert all(
+        "Which city" in item["question"] or "confirm" in item["question"]
+        for item in body["missing_questions"]
+    )
+
+
+def test_unsupported_city_is_reported_in_user_language_on_first_turn() -> None:
+    response = client.post(
+        "/api/intake",
+        json={"message": "I am in Doha now, I want to see a nurse today."},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "destination_unavailable"
+    assert body["intake"]["missing_fields"] == []
+    assert body["missing_questions"] == []
+    assert body["chat_message"] == (
+        "Sorry, Doha is not yet covered by our local practitioner network."
+    )
+
+    unlisted_city = client.post(
+        "/api/intake",
+        json={"message": "I am in Tokyo now and need a doctor."},
+    ).json()
+    assert unlisted_city["status"] == "destination_unavailable"
+    assert unlisted_city["intake"]["location"] == "Tokyo"
+    assert unlisted_city["missing_questions"] == []
 
 
 def test_gps_success_accepts_coords_payload_key() -> None:
