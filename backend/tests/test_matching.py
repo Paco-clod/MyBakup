@@ -45,6 +45,27 @@ def test_filters_and_weighted_explanation() -> None:
     assert "Pédiatre" in result[0].explanation or "pediatrics" in result[0].explanation
 
 
+def test_one_hour_delay_requires_practitioner_available_today() -> None:
+    engine = MatchingEngine()
+    engine.filters["require_today_for_urgent"] = True
+    request = IntakeResult(
+        location="Lisbonne",
+        country="Portugal",
+        language="fr",
+        specialty="pediatrics",
+        delay="Tout de suite (< 1h)",
+    )
+    result, _ = engine.rank(
+        request,
+        [
+            practitioner("available-now", today=True),
+            practitioner("available-tomorrow", today=False),
+        ],
+        (38.7223, -9.1393),
+    )
+    assert [item.praticien.id for item in result] == ["available-now"]
+
+
 def test_country_filter_eliminates_foreign_practitioner() -> None:
     engine = MatchingEngine()
     foreign = practitioner("fr-1")

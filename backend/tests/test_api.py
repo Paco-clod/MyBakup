@@ -24,7 +24,7 @@ def test_emergency_intake_returns_numbers_without_matching() -> None:
 
 
 def test_lea_scenario_top_pediatrician_after_delay_answer() -> None:
-    first = client.post(
+    first_response = client.post(
         "/api/intake",
         json={
             "message": (
@@ -32,8 +32,19 @@ def test_lea_scenario_top_pediatrician_after_delay_answer() -> None:
                 "je parle français"
             )
         },
-    ).json()["intake"]
+    ).json()
+    first = first_response["intake"]
     assert "delay" in first["missing_fields"]
+    assert first_response["quick_replies"] == [
+        "Tout de suite (< 1h)",
+        "Dans les 5 heures",
+        "Dans la journée",
+        "Demain",
+    ]
+    assert first_response["chat_message"] == (
+        "Pour quand souhaitez-vous ce rendez-vous (tout de suite, dans les 5 heures, "
+        "dans la journée, ou un créneau précis) ?"
+    )
 
     completed = client.post(
         "/api/intake",

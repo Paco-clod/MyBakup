@@ -8,6 +8,16 @@ import yaml
 from app.schemas import CriterionDetail, IntakeResult, MatchResult, Practitioner
 
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
+URGENT_DELAYS = {
+    "1h",
+    "urgent (moins de 5 h)",
+    "tout de suite",
+    "tout de suite (< 1h)",
+}
+
+
+def _is_urgent_delay(delay: str | None) -> bool:
+    return bool(delay and delay.strip().casefold() in URGENT_DELAYS)
 
 SPECIALTY_ALIASES = {
     "pediatrics": {"pediatrics", "pediatre", "pédiatre", "ped"},
@@ -136,7 +146,7 @@ class MatchingEngine:
                 ]
             else:
                 candidates = []
-        if self.filters["require_today_for_urgent"] and request.delay == "Urgent (moins de 5 h)":
+        if self.filters["require_today_for_urgent"] and _is_urgent_delay(request.delay):
             candidates = [
                 practitioner for practitioner in candidates if practitioner.availableToday
             ]
@@ -208,7 +218,7 @@ class MatchingEngine:
         if practitioner.availableToday:
             availability_points = self.weights["availability"]
             availability_text = "Disponible aujourd'hui"
-        elif request.delay != "Urgent (moins de 5 h)":
+        elif not _is_urgent_delay(request.delay):
             availability_points = self.weights["availability"] * 0.4
             availability_text = "Disponible prochainement"
         else:

@@ -14,6 +14,53 @@ from app.schemas import IntakeResult
 
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
 
+DELAY_PROMPTS = {
+    "fr": (
+        "Pour quand souhaitez-vous ce rendez-vous (tout de suite, dans les 5 heures, "
+        "dans la journée, ou un créneau précis) ?"
+    ),
+    "en": (
+        "When would you like this appointment (right away, within 5 hours, today, "
+        "or at a specific time)?"
+    ),
+    "es": (
+        "¿Para cuándo desea esta cita (ahora mismo, dentro de 5 horas, durante el día "
+        "o en un horario concreto)?"
+    ),
+    "it": (
+        "Per quando desidera questo appuntamento (subito, entro 5 ore, in giornata "
+        "o in una fascia oraria precisa)?"
+    ),
+    "pt": (
+        "Para quando deseja esta consulta (imediatamente, dentro de 5 horas, durante "
+        "o dia ou num horário específico)?"
+    ),
+}
+DELAY_QUICK_REPLIES = {
+    "fr": ["Tout de suite (< 1h)", "Dans les 5 heures", "Dans la journée", "Demain"],
+    "en": ["Right away (< 1h)", "Within 5 hours", "Today", "Tomorrow"],
+    "es": ["Ahora mismo (< 1 h)", "Dentro de 5 horas", "Durante el día", "Mañana"],
+    "it": ["Subito (< 1 ora)", "Entro 5 ore", "In giornata", "Domani"],
+    "pt": ["Imediatamente (< 1 h)", "Dentro de 5 horas", "Durante o dia", "Amanhã"],
+}
+
+
+def _message_language(message: str) -> str:
+    """Devine la langue de conversation pour adapter les réponses rapides."""
+    value = normalize(message)
+    if any(
+        term in value
+        for term in ("english", "we speak", "i speak", "for my", "my child")
+    ):
+        return "en"
+    if any(term in value for term in ("espanol", "spanish", "hablamos", "hablo")):
+        return "es"
+    if any(term in value for term in ("italiano", "italian", "parliamo", "parlo")):
+        return "it"
+    if any(term in value for term in ("portugues", "portuguese", "falamos", "falo")):
+        return "pt"
+    return "fr"
+
 
 def normalize(text: str) -> str:
     """Retire accents et normalise la casse pour les comparaisons configurées."""
@@ -365,17 +412,18 @@ class IntakeService:
             missing.append("language")
         result.missing_fields = missing
         observability = self._observability(start)
-        if "language" in missing:
-            message_language = "fr"
-            if any(term in normalized_message for term in ("english", "we speak", "for ")):
-                message_language = "en"
-            elif any(term in normalized_message for term in ("español", "hablamos")):
-                message_language = "es"
-            elif any(term in normalized_message for term in ("italiano", "parliamo")):
-                message_language = "it"
-            elif any(term in normalized_message for term in ("português", "portugues", "falamos")):
-                message_language = "pt"
-
+        if "delay" in missing:
+            message_language = _message_language(message)
+            observability.update(
+                {
+                    "status": "delay_confirmation",
+                    "action": None,
+                    "quick_replies": DELAY_QUICK_REPLIES[message_language],
+                    "chat_message": DELAY_PROMPTS[message_language],
+                }
+            )
+        elif "language" in missing:
+            message_language = _message_language(message)
             country_to_language = {
                 "Espagne": "es",
                 "Portugal": "pt",

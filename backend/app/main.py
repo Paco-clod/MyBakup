@@ -49,7 +49,10 @@ async def intake(payload: IntakeRequest) -> dict[str, object]:
     )
     questions = {
         "location": "Dans quelle ville êtes-vous actuellement ?",
-        "delay": "Souhaitez-vous un rendez-vous dans les 5 heures ou dans la journée ?",
+        "delay": (
+            "Pour quand souhaitez-vous ce rendez-vous (tout de suite, dans les 5 heures, "
+            "dans la journée, ou un créneau précis) ?"
+        ),
         "language": "Souhaitez-vous confirmer la langue du praticien ?",
     }
     missing_questions = [

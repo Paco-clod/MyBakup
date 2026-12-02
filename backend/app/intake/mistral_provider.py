@@ -189,7 +189,19 @@ class MistralProvider:
             specialty = "pediatrics"
 
         delay_value = normalize(message)
-        if any(alias in delay_value for alias in ("5 heu", "5h", "5 heures")):
+        if any(
+            alias in delay_value
+            for alias in (
+                "tout de suite",
+                "right away",
+                "right now",
+                "ahora mismo",
+                "subito",
+                "imediatamente",
+            )
+        ):
+            result.delay = "1h"
+        elif any(alias in delay_value for alias in ("5 heu", "5h", "5 heures")):
             result.delay = "5h"
         elif any(
             alias in delay_value

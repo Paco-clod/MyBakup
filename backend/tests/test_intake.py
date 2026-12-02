@@ -1,5 +1,7 @@
 import asyncio
 
+import pytest
+
 from app.intake.mock_provider import MockProvider
 from app.intake.service import IntakeService
 from app.schemas import IntakeResult
@@ -143,22 +145,56 @@ def test_gps_refusal_security_blocks_destination_switch() -> None:
     assert "Nouvelle demande" in metadata["results_status_message"]
 
 
-def test_language_confirmation_uses_explicit_quick_reply() -> None:
+def test_delay_confirmation_precedes_language_confirmation() -> None:
     service = IntakeService(MockProvider())
     result, _, metadata = asyncio.run(
         service.process("Je cherche un médecin à Lisbonne")
     )
     assert "language" in result.missing_fields
+    assert "delay" in result.missing_fields
+    assert metadata["quick_replies"] == [
+        "Tout de suite (< 1h)",
+        "Dans les 5 heures",
+        "Dans la journée",
+        "Demain",
+    ]
+
+    result, _, metadata = asyncio.run(service.process("Tout de suite (< 1h)", result))
     assert metadata["quick_replies"][:2] == ["Français", "Portugais"]
 
-    confirmed, _, _ = asyncio.run(
-        service.process(
-            "Anglais",
-            result,
-        )
-    )
+    confirmed, _, _ = asyncio.run(service.process("Anglais", result))
     assert confirmed.language == "en"
     assert confirmed.language_confirmed is True
+
+
+@pytest.mark.parametrize(
+    ("message", "expected_replies"),
+    [
+        (
+            "I speak English",
+            ["Right away (< 1h)", "Within 5 hours", "Today", "Tomorrow"],
+        ),
+        (
+            "Hablo español",
+            ["Ahora mismo (< 1 h)", "Dentro de 5 horas", "Durante el día", "Mañana"],
+        ),
+        (
+            "Parlo italiano",
+            ["Subito (< 1 ora)", "Entro 5 ore", "In giornata", "Domani"],
+        ),
+        (
+            "Falo português",
+            ["Imediatamente (< 1 h)", "Dentro de 5 horas", "Durante o dia", "Amanhã"],
+        ),
+    ],
+)
+def test_delay_quick_replies_follow_conversation_language(
+    message: str,
+    expected_replies: list[str],
+) -> None:
+    service = IntakeService(MockProvider())
+    _, _, metadata = asyncio.run(service.process(message))
+    assert metadata["quick_replies"] == expected_replies
 
 
 def test_rome_chest_pain_emergency() -> None:
@@ -186,6 +222,14 @@ def test_madrid_throat_fever_french_5_hours() -> None:
     assert result.specialty == "general_practice"
     assert result.preferred_language == "fr"
     assert result.delay == "5h"
+
+
+def test_immediate_delay_is_normalized_to_one_hour() -> None:
+    service = IntakeService(MockProvider())
+    result, _, _ = asyncio.run(
+        service.process("Je suis à Lisbonne, tout de suite (< 1h)")
+    )
+    assert result.delay == "1h"
 
 
 def test_barcelona_dermatology_for_tomorrow() -> None:

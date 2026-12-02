@@ -138,6 +138,14 @@ class MockProvider(LLMProvider):
 
         delay = previous.delay
         normalized_delays = {
+            "1h": (
+                "tout de suite",
+                "right away",
+                "right now",
+                "ahora mismo",
+                "subito",
+                "imediatamente",
+            ),
             "5h": ("5 heu", "5h", "5 heures"),
             "demain": ("demain", "tomorrow", "mañana", "domani", "amanhã"),
         }

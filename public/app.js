@@ -1,7 +1,7 @@
 import { texts } from "./texts.js";
 
 const API_BASE = "http://127.0.0.1:8000";
-const messages = document.querySelector("#messages");
+const messages = document.querySelector("#chat-messages");
 const results = document.querySelector("#results");
 const emergencyBanner = document.querySelector("#emergency");
 const expandedBanner = document.querySelector("#expanded");
@@ -467,7 +467,12 @@ async function submitMessage(text) {
       if (!data.chat_message) addMessage(question.question, "bot");
       results.textContent = question.question;
       if (question.field === "delay" && !data.quick_replies?.length) {
-        showQuickReplies([texts.quickFiveHours, texts.quickToday]);
+        showQuickReplies([
+          texts.quickImmediate,
+          texts.quickFiveHours,
+          texts.quickToday,
+          texts.quickTomorrow,
+        ]);
       }
       return;
     }

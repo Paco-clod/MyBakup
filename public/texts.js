@@ -23,10 +23,12 @@ export const texts = Object.freeze({
     "Cet outil vous oriente, il ne remplace pas un avis médical.",
   noLocation: "Dans quelle ville êtes-vous actuellement ?",
   noDelay:
-    "Souhaitez-vous un rendez-vous dans les 5 heures ou dans la journée ?",
+    "Pour quand souhaitez-vous ce rendez-vous (tout de suite, dans les 5 heures, dans la journée, ou un créneau précis) ?",
   resultsPlaceholder: "La liste apparaîtra après l’analyse de votre demande.",
+  quickImmediate: "Tout de suite (< 1h)",
   quickFiveHours: "Dans les 5 heures",
   quickToday: "Dans la journée",
+  quickTomorrow: "Demain",
   resetting: "Réinitialisation...",
   cancelAlert: "Annuler l’alerte / Nouvelle recherche",
   emergencyChat:

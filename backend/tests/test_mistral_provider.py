@@ -85,3 +85,31 @@ def test_mistral_429_falls_back_to_mock() -> None:
     result = asyncio.run(run())
     assert result.location == "Lisbonne"
     assert result.specialty == "pediatrics"
+
+
+def test_mistral_normalizes_immediate_delay_to_one_hour() -> None:
+    payload = {
+        "location": "Lisbonne",
+        "country": "Portugal",
+        "language": "fr",
+        "delay": None,
+        "emergency": False,
+    }
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        return mistral_response(payload)
+
+    async def run() -> IntakeResult:
+        transport = httpx.MockTransport(handler)
+        async with httpx.AsyncClient(transport=transport) as client:
+            provider = MistralProvider(
+                api_key="test-key",
+                model="mistral-small-latest",
+                timeout_seconds=1,
+                fallback=MockProvider(),
+                client=client,
+            )
+            return await provider.extract("Je suis à Lisbonne, tout de suite (< 1h)")
+
+    result = asyncio.run(run())
+    assert result.delay == "1h"
