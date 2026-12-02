@@ -5,6 +5,7 @@ import httpx
 
 from app.intake.mistral_provider import MistralProvider
 from app.intake.mock_provider import MockProvider
+from app.intake.service import IntakeService
 from app.schemas import IntakeResult
 
 
@@ -113,3 +114,75 @@ def test_mistral_normalizes_immediate_delay_to_one_hour() -> None:
 
     result = asyncio.run(run())
     assert result.delay == "1h"
+
+
+def test_mistral_generates_localized_conversation_copy_and_detects_message_language() -> None:
+    payload = {
+        "location": "Madrid",
+        "country": "Espagne",
+        "detected_language": "es",
+        "clarification_question": "¿Para cuándo desea la cita?",
+        "quick_replies": ["Ahora mismo (< 1 h)", "Dentro de 5 horas", "Hoy", "Mañana"],
+        "information_message": "No hay profesionales disponibles para esos criterios.",
+        "emergency": False,
+    }
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        assert "exact language of the patient's current message" in body["messages"][0]["content"]
+        user_context = json.loads(body["messages"][1]["content"])
+        assert user_context["patient_message"] == "Estoy en Madrid"
+        assert "Madrid" in user_context["covered_cities"]
+        return mistral_response(payload)
+
+    async def run() -> IntakeResult:
+        transport = httpx.MockTransport(handler)
+        async with httpx.AsyncClient(transport=transport) as client:
+            provider = MistralProvider(
+                api_key="test-key",
+                model="mistral-small-latest",
+                timeout_seconds=1,
+                fallback=MockProvider(),
+                client=client,
+            )
+            return await provider.extract("Estoy en Madrid")
+
+    result = asyncio.run(run())
+    assert result.detected_language == "es"
+    assert result.clarification_question == payload["clarification_question"]
+    assert result.quick_replies == payload["quick_replies"]
+    assert result.information_message == payload["information_message"]
+
+
+def test_intake_uses_mistral_clarification_and_quick_replies() -> None:
+    payload = {
+        "location": "Madrid",
+        "country": "Espagne",
+        "detected_language": "es",
+        "clarification_question": "¿Para cuándo desea la cita?",
+        "quick_replies": ["Ahora mismo (< 1 h)", "Dentro de 5 horas", "Hoy", "Mañana"],
+        "emergency": False,
+    }
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        return mistral_response(payload)
+
+    async def run() -> tuple[IntakeResult, dict]:
+        transport = httpx.MockTransport(handler)
+        async with httpx.AsyncClient(transport=transport) as client:
+            provider = MistralProvider(
+                api_key="test-key",
+                model="mistral-small-latest",
+                timeout_seconds=1,
+                fallback=MockProvider(),
+                client=client,
+            )
+            result, _, observability = await IntakeService(provider).process(
+                "Estoy en Madrid"
+            )
+            return result, observability
+
+    result, observability = asyncio.run(run())
+    assert result.detected_language == "es"
+    assert observability["chat_message"] == payload["clarification_question"]
+    assert observability["quick_replies"] == payload["quick_replies"]

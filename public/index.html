@@ -12,38 +12,40 @@
 </head>
 <body>
   <header class="site-header">
-    <nav class="main-nav" aria-label="Navigation principale">
+    <nav class="main-nav" aria-label="Navigation principale" data-i18n-aria-label="navAria">
       <a class="brand brand-logo" href="/" aria-label="MyBakup, accueil">
         <img src="/assets/mybakup_logo.png" alt="MyBakup">
       </a>
 
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links">
-        <span class="sr-only">Ouvrir le menu</span>
+        <span class="sr-only" data-i18n="openMenu">Ouvrir le menu</span>
         <span aria-hidden="true">☰</span>
       </button>
 
       <div class="nav-links" id="nav-links">
-        <a class="nav-link active" href="/">Accueil</a>
-        <a class="nav-link" href="#mission">Notre mission</a>
-        <a class="nav-link" href="#how-it-works">Comment ça marche</a>
-        <a class="nav-link" href="#blog">Blog</a>
-        <a class="nav-link" href="#contact">Contact</a>
+        <a class="nav-link active" href="/" data-i18n="navHome">Accueil</a>
+        <a class="nav-link" href="#mission" data-i18n="navMission">Notre mission</a>
+        <a class="nav-link" href="#how-it-works" data-i18n="navHow">Comment ça marche</a>
+        <a class="nav-link" href="#blog" data-i18n="navBlog">Blog</a>
+        <a class="nav-link" href="#contact" data-i18n="navContact">Contact</a>
       </div>
 
       <div class="nav-actions">
         <label class="language-picker">
           <span aria-hidden="true">🌐</span>
-          <span class="sr-only">Choisir la langue</span>
+          <span class="sr-only" data-i18n="chooseLanguage">Choisir la langue</span>
           <select id="language-select" aria-label="Langue">
             <option value="fr">Français</option>
             <option value="en">English</option>
             <option value="es">Español</option>
             <option value="it">Italiano</option>
             <option value="pt">Português</option>
+            <option value="de">Deutsch</option>
+            <option value="ar">العربية</option>
           </select>
         </label>
-        <a class="button button-outline" href="#praticien">Vous êtes praticien ?</a>
-        <button class="button button-primary" type="button">Se connecter</button>
+        <a class="button button-outline" href="#praticien" data-i18n="practitionerLink">Vous êtes praticien ?</a>
+        <button class="button button-primary" type="button" data-i18n="login">Se connecter</button>
       </div>
     </nav>
   </header>
@@ -51,29 +53,29 @@
   <main>
     <section class="assistant-section" id="how-it-works" aria-labelledby="assistant-title">
       <div class="assistant-container">
-        <h2 class="assistant-title" id="assistant-title">
+        <h2 class="assistant-title" id="assistant-title" data-i18n="assistantTitle">
           Trouvez un praticien local à l’étranger
         </h2>
 
-        <ol class="journey" aria-label="Étapes du parcours">
-          <li><b>01</b><span>Destination</span></li>
-          <li><b>02</b><span>Praticiens</span></li>
-          <li><b>03</b><span>Propositions</span></li>
-          <li><b>04</b><span>Confirmation</span></li>
+        <ol class="journey" aria-label="Étapes du parcours" data-i18n-aria-label="journey">
+          <li><b>01</b><span data-i18n="stageDestination">Destination</span></li>
+          <li><b>02</b><span data-i18n="stagePractitioners">Praticiens</span></li>
+          <li><b>03</b><span data-i18n="stageOffers">Propositions</span></li>
+          <li><b>04</b><span data-i18n="stageConfirmation">Confirmation</span></li>
         </ol>
 
         <div class="assistant-grid">
           <section class="assistant-card chat-card" aria-labelledby="chat-heading">
             <div class="card-heading">
-              <h3 id="chat-heading">Votre demande</h3>
-              <button id="reset-button" class="reset-button" type="button">↻ Nouvelle demande</button>
+              <h3 id="chat-heading" data-i18n="chatHeading">Votre demande</h3>
+              <button id="reset-button" class="reset-button" type="button" data-i18n="reset">↻ Nouvelle demande</button>
             </div>
 
             <div id="chat-messages" class="messages" aria-live="polite" aria-relevant="additions">
               <p class="message bot" id="initial-message"></p>
             </div>
 
-            <div id="quick-replies" class="quick-replies-bar" aria-label="Réponses rapides" hidden></div>
+            <div id="quick-replies" class="quick-replies-bar" aria-label="Réponses rapides" data-i18n-aria-label="quickRepliesLabel" hidden></div>
 
             <form id="chat-form" class="composer-box">
               <textarea
@@ -115,7 +117,7 @@
 
           <section class="assistant-card results-card" aria-labelledby="results-heading">
             <div class="card-heading">
-              <h3 id="results-heading">Professionnels recommandés</h3>
+              <h3 id="results-heading" data-i18n="resultsHeading">Professionnels recommandés</h3>
               <span id="result-count" class="result-count" hidden></span>
             </div>
 
@@ -128,10 +130,10 @@
 
           <aside class="assistant-card reassurance-card" aria-labelledby="reassurance-title">
             <h3 id="reassurance-title">Un <span>médecin disponible en 2H</span><br>pendant vos déplacements</h3>
-            <p class="reassurance-subtitle">
+            <p class="reassurance-subtitle" data-i18n="reassuranceSubtitle">
               Accédez à des services de soins locaux, pensés pour les voyageurs.
             </p>
-            <ul class="reassurance-list">
+            <ul class="reassurance-list" data-i18n-list="reassuranceItems">
               <li>Je prépare mon voyage</li>
               <li>Je trouve un praticien qui parle ma langue à l’étranger</li>
               <li>J’accède à une téléconsultation avec un médecin local</li>
@@ -140,7 +142,7 @@
           </aside>
         </div>
 
-        <p class="disclaimer">Cet outil vous oriente, il ne remplace pas un avis médical.</p>
+        <p class="disclaimer" data-i18n="disclaimer">Cet outil vous oriente, il ne remplace pas un avis médical.</p>
       </div>
     </section>
   </main>

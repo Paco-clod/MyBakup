@@ -17,14 +17,93 @@ const dictationButton = document.querySelector("#voice-btn");
 let currentRequest = {};
 let busy = false;
 let locale = "fr";
+let copy = texts.fr;
 let recognition = null;
 let isDictating = false;
 let securityBlocked = false;
+let resultsMode = "placeholder";
+let pressTimer = null;
+let longPressStarted = false;
+let ignoreNextVoiceClick = false;
 
-document.querySelector("#chat-heading").textContent = texts.chatHeading;
-document.querySelector("#results-heading").textContent = texts.resultsHeading;
-document.querySelector("#initial-message").textContent = texts.initialMessage;
-input.placeholder = texts.placeholder;
+const speechLocaleByLanguage = {
+  fr: "fr-FR",
+  en: "en-US",
+  es: "es-ES",
+  it: "it-IT",
+  pt: "pt-PT",
+  de: "de-DE",
+  ar: "ar-SA",
+};
+
+const languageAliases = {
+  fr: ["fr", "french", "français", "francais", "francese", "französisch", "francês", "الفرنسية"],
+  en: ["en", "english", "anglais", "inglés", "inglese", "inglês", "englisch", "الإنجليزية"],
+  es: ["es", "spanish", "espagnol", "español", "espanol", "spanisch", "espanhol", "الإسبانية"],
+  it: ["it", "italian", "italien", "italiano", "italienisch", "italiana", "الإيطالية"],
+  pt: ["pt", "portuguese", "portugais", "português", "portugues", "portugiesisch", "البرتغالية"],
+  de: ["de", "german", "allemand", "deutsch", "alemán", "alemao", "tedesco", "الألمانية"],
+  ar: ["ar", "arabic", "arabe", "árabe", "العربية", "عربي"],
+};
+
+function applyLocale(nextLocale, syncSelector = true) {
+  if (!texts[nextLocale]) return;
+  locale = nextLocale;
+  copy = texts[locale];
+  if (syncSelector && [...languageSelect.options].some((option) => option.value === locale)) {
+    languageSelect.value = locale;
+  }
+  document.documentElement.lang = locale;
+  document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
+  document.title = `MyBakup — ${copy.assistantTitle}`;
+  document.querySelectorAll("[data-i18n]").forEach((element) => {
+    const value = copy[element.dataset.i18n];
+    if (typeof value === "string") element.textContent = value;
+  });
+  document.querySelectorAll("[data-i18n-aria-label]").forEach((element) => {
+    const value = copy[element.dataset.i18nAriaLabel];
+    if (typeof value === "string") element.setAttribute("aria-label", value);
+  });
+  input.placeholder = copy.placeholder;
+  dictationButton.title = copy.voiceStart;
+  dictationButton.setAttribute("aria-label", isDictating ? copy.voiceStop : copy.voiceStart);
+  sendButton.title = copy.send;
+  sendButton.setAttribute("aria-label", copy.send);
+  if (resultsMode === "placeholder") results.textContent = copy.resultsPlaceholder;
+  const reassuranceTitle = document.querySelector("#reassurance-title");
+  if (reassuranceTitle) reassuranceTitle.textContent = copy.reassuranceTitle;
+  const reassuranceList = document.querySelector(".reassurance-list");
+  if (reassuranceList) {
+    reassuranceList.innerHTML = copy.reassuranceItems
+      .map((item) => `<li>${escapeHtml(item)}</li>`)
+      .join("");
+  }
+}
+
+function applyDetectedLanguage(data) {
+  const detected = data.detected_language || data.intake?.detected_language;
+  if (detected && texts[detected] && detected !== locale) {
+    applyLocale(detected);
+  }
+}
+
+function normalizeLanguage(value) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+}
+
+function languageCode(value) {
+  const normalized = normalizeLanguage(value);
+  return Object.entries(languageAliases).find(([, aliases]) =>
+    aliases.some((alias) => normalizeLanguage(alias) === normalized)
+  )?.[0] || null;
+}
+
+applyLocale(locale);
+document.querySelector("#initial-message").textContent = copy.initialMessage;
 
 function escapeHtml(value) {
   const element = document.createElement("span");
@@ -62,7 +141,9 @@ function setBusy(isBusy, label) {
   sendButton.disabled = isBusy;
   input.disabled = isBusy;
   resetButton.disabled = isBusy;
+  dictationButton.disabled = isBusy;
   if (isBusy) {
+    resultsMode = "loading";
     results.className = "results-state";
     results.innerHTML = `<span class="loading">${escapeHtml(label)}</span>`;
   }
@@ -86,57 +167,54 @@ function hideQuickReplies() {
 }
 
 function renderNoPractitioners(message, preserveQuickReplies = false) {
+  resultsMode = "message";
   if (!preserveQuickReplies) hideQuickReplies();
   emergencyBanner.hidden = true;
   expandedBanner.hidden = true;
   resultCount.hidden = true;
   results.hidden = false;
   results.className = "results-state";
-  results.textContent =
-    message ||
-    "Demande non validée : changement de position non vérifié. Aucun praticien disponible.";
+  results.textContent = message || copy.gpsBlocked;
 }
 
 function stopDictation() {
-  if (!recognition) return;
-  try {
-    recognition.stop();
-  } catch {
-    // Le navigateur peut déjà avoir fermé la reconnaissance.
+  if (pressTimer !== null) {
+    window.clearTimeout(pressTimer);
+    pressTimer = null;
   }
+  longPressStarted = false;
+  const activeRecognition = recognition;
   recognition = null;
   isDictating = false;
   dictationButton.classList.remove("is-recording");
   dictationButton.setAttribute("aria-pressed", "false");
-  dictationButton.setAttribute("aria-label", "Commencer la dictée vocale");
+  dictationButton.title = copy.voiceStart;
+  dictationButton.setAttribute("aria-label", copy.voiceStart);
+  if (!activeRecognition) return;
+  try {
+    activeRecognition.stop();
+  } catch {
+    // Recognition may already have stopped.
+  }
 }
 
 function startDictation() {
+  if (busy || isDictating) return;
   const SpeechRecognition =
     window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRecognition) {
-    addMessage("La dictée vocale n’est pas prise en charge par ce navigateur.", "bot");
+    addMessage(copy.voiceUnsupported, "bot");
     return;
   }
 
-  const localeByLanguage = {
-    fr: "fr-FR",
-    en: "en-US",
-    es: "es-ES",
-    it: "it-IT",
-    pt: "pt-PT",
-  };
-
-  recognition = new SpeechRecognition();
-  recognition.lang = localeByLanguage[languageSelect.value] || "fr-FR";
-  recognition.interimResults = true;
-  recognition.continuous = true;
+  const instance = new SpeechRecognition();
+  instance.lang = speechLocaleByLanguage[locale] || "en-US";
+  instance.interimResults = true;
+  instance.continuous = true;
 
   const initialText = input.value.trim();
-  let transcript = "";
-
-  recognition.onresult = (event) => {
-    transcript = "";
+  instance.onresult = (event) => {
+    let transcript = "";
     for (let index = event.resultIndex; index < event.results.length; index += 1) {
       transcript += event.results[index][0].transcript;
     }
@@ -144,49 +222,56 @@ function startDictation() {
       ? `${initialText}${initialText.endsWith(" ") ? "" : " "}${transcript}`
       : transcript;
   };
-
-  recognition.onerror = () => {
-    stopDictation();
+  instance.onerror = () => {
+    if (recognition === instance) stopDictation();
   };
-
-  recognition.onend = () => {
+  instance.onend = () => {
+    if (recognition !== instance) return;
+    recognition = null;
     isDictating = false;
     dictationButton.classList.remove("is-recording");
     dictationButton.setAttribute("aria-pressed", "false");
-    dictationButton.setAttribute("aria-label", "Commencer la dictée vocale");
+    dictationButton.title = copy.voiceStart;
+    dictationButton.setAttribute("aria-label", copy.voiceStart);
   };
 
-  recognition.start();
-  isDictating = true;
-  dictationButton.classList.add("is-recording");
-  dictationButton.setAttribute("aria-pressed", "true");
-  dictationButton.setAttribute("aria-label", "Arrêter la dictée vocale");
-  input.focus();
+  try {
+    instance.start();
+    recognition = instance;
+    isDictating = true;
+    dictationButton.classList.add("is-recording");
+    dictationButton.setAttribute("aria-pressed", "true");
+    dictationButton.title = copy.voiceStop;
+    dictationButton.setAttribute("aria-label", copy.voiceStop);
+    input.focus();
+  } catch {
+    addMessage(copy.voiceUnsupported, "bot");
+  }
 }
 
 function resetInterface() {
   currentRequest = {};
   securityBlocked = false;
-  locale = languageSelect.value;
   stopDictation();
   messages.innerHTML = "";
-  addMessage(texts.initialMessage, "bot");
+  addMessage(copy.initialMessage, "bot");
   emergencyBanner.hidden = true;
   emergencyBanner.innerHTML = "";
   expandedBanner.hidden = true;
   resultCount.hidden = true;
   hideQuickReplies();
   results.hidden = false;
+  resultsMode = "placeholder";
   results.className = "results-state";
   results.innerHTML = "";
-  results.textContent = texts.resultsPlaceholder;
+  results.textContent = copy.resultsPlaceholder;
   input.value = "";
   input.focus();
 }
 
 async function resetAll() {
   if (busy) return;
-  setBusy(true, texts.resetting);
+  setBusy(true, copy.resetting);
   try {
     await postJson("/api/reset", {});
   } catch {
@@ -198,12 +283,13 @@ async function resetAll() {
 }
 
 function renderEmergency(numbers) {
+  resultsMode = "message";
   emergencyBanner.hidden = false;
   emergencyBanner.innerHTML = `
-    <strong>${texts.emergencyTitle}</strong>
-    ${texts.emergencyInstruction}
-    ${numbers.length ? `<br><strong>Numéros d’urgence : ${numbers.map(escapeHtml).join(", ")}</strong>` : ""}
-    <br><button type="button" class="cancel-alert">${texts.cancelAlert}</button>
+    <strong>${escapeHtml(copy.emergencyTitle)}</strong>
+    ${escapeHtml(copy.emergencyInstruction)}
+    ${numbers.length ? `<br><strong>${escapeHtml(copy.emergencyNumbers)} ${numbers.map(escapeHtml).join(", ")}</strong>` : ""}
+    <br><button type="button" class="cancel-alert">${escapeHtml(copy.cancelAlert)}</button>
   `;
   expandedBanner.hidden = true;
   resultCount.hidden = true;
@@ -213,31 +299,52 @@ function renderEmergency(numbers) {
 }
 
 function renderResults(data) {
+  resultsMode = data.results?.length ? "cards" : "message";
   emergencyBanner.hidden = true;
   results.hidden = false;
   expandedBanner.hidden = !data.expanded;
-  expandedBanner.textContent = data.expanded ? texts.expanded : "";
+  expandedBanner.textContent = data.expanded ? copy.expanded : "";
   hideQuickReplies();
 
   if (!data.results?.length) {
     resultCount.hidden = true;
     results.className = "results-state";
-    results.textContent = texts.noResults;
+    results.textContent = copy.noResults;
     return;
   }
 
   resultCount.hidden = false;
-  resultCount.textContent = `${data.results.length} résultat${data.results.length > 1 ? "s" : ""}`;
+  resultCount.textContent = `${data.results.length} ${
+    data.results.length === 1 ? copy.resultCount : copy.resultsCount
+  }`;
   results.className = "";
   results.innerHTML = data.results.map((match) => {
     const practitioner = match.praticien;
+    const requestedLanguage =
+      currentRequest.language || currentRequest.preferred_language
+      || currentRequest.detected_language || locale;
+    const requestedCode = languageCode(requestedLanguage) || locale;
+    const requestedName = copy.languageNames[requestedCode] || String(requestedLanguage);
+    const practitionerLanguages = practitioner.languages || [];
+    const practitionerLanguageCodes = practitionerLanguages
+      .map(languageCode)
+      .filter(Boolean);
+    const speaksRequested = practitionerLanguageCodes.includes(requestedCode);
+    const otherLanguageNames = [...new Set(
+      practitionerLanguages
+        .filter((language) => languageCode(language) !== requestedCode)
+        .map((language) => {
+          const code = languageCode(language);
+          return code ? copy.languageNames[code] : language;
+        }),
+    )];
     const criteria = Object.entries(match.details).map(([name, detail]) => {
       const percentage = detail.weight
         ? Math.max(0, Math.min(100, (detail.points / detail.weight) * 100))
         : 0;
       return `
         <div class="criterion-row">
-          <span>${escapeHtml(name)}</span>
+          <span>${escapeHtml(copy.criterionLabels[name] || name)}</span>
           <div class="bar" aria-hidden="true"><div class="bar-fill" style="width:${percentage}%"></div></div>
           <span>${Math.round(detail.points * 10) / 10}/${detail.weight}</span>
         </div>
@@ -252,16 +359,24 @@ function renderResults(data) {
             <p class="meta">${escapeHtml(practitioner.specialty)}</p>
             <p class="meta">${escapeHtml(practitioner.city)} · ${escapeHtml(practitioner.country)} · ${match.distanceKm ?? "—"} km</p>
           </div>
-          <div class="score" aria-label="Score global : ${match.score} sur 100">${match.score}<small>/100</small></div>
+          <div class="score" aria-label="${escapeHtml(copy.globalScore)}: ${match.score} / 100">${match.score}<small>/100</small></div>
+        </div>
+        <div class="language-details">
+          <p class="spoken-language ${speaksRequested ? "speaks-requested" : "does-not-speak-requested"}">
+            <span><strong>${escapeHtml(copy.spokenLanguage)}:</strong> ${escapeHtml(requestedName)}</span>
+            <span class="language-match-badge">${escapeHtml(speaksRequested ? copy.languageMatched : copy.languageNotMatched)}</span>
+          </p>
+          ${otherLanguageNames.length ? `
+            <p class="other-languages"><strong>${escapeHtml(copy.otherLanguages)}:</strong> ${otherLanguageNames.map(escapeHtml).join(", ")}</p>
+          ` : ""}
         </div>
         <div class="badges">
-          ${practitioner.languages.map((language) => `<span class="badge">${escapeHtml(language)}</span>`).join("")}
           <span class="badge">${escapeHtml(practitioner.availability)}</span>
         </div>
-        <div class="criteria" aria-label="Détail du score">${criteria}</div>
-        <p class="explanation">${escapeHtml(match.explanation)}</p>
+        <div class="criteria" aria-label="${escapeHtml(copy.scoreDetails)}">${criteria}</div>
+        <p class="explanation">${escapeHtml(copy.matchExplanation)}</p>
         <button type="button" class="select-practitioner" data-practitioner="${escapeHtml(practitioner.name)}">
-          ${texts.selectPractitioner}
+          ${escapeHtml(copy.selectPractitioner)}
         </button>
       </article>
     `;
@@ -269,15 +384,15 @@ function renderResults(data) {
 
   results.querySelectorAll(".select-practitioner").forEach((button) => {
     button.addEventListener("click", () => {
-      addMessage(`${texts.selectedPrefix}${button.dataset.practitioner}`, "bot");
-      button.textContent = texts.selected;
+      addMessage(`${copy.selectedPrefix}${button.dataset.practitioner}`, "bot");
+      button.textContent = copy.selected;
       button.disabled = true;
     });
   });
 }
 
 async function runMatch() {
-  setBusy(true, texts.loadingMatch);
+  setBusy(true, copy.loadingMatch);
   try {
     const data = await postJson("/api/match", { request: currentRequest });
     if (data.emergency) {
@@ -287,20 +402,20 @@ async function runMatch() {
       if (data.chat_message) {
         addMessage(data.chat_message, "bot");
       } else if (data.results?.length) {
-        addMessage(texts.complete, "bot");
+        addMessage(copy.complete, "bot");
       }
     }
   } catch (error) {
     results.hidden = false;
     results.className = "results-state";
-    results.textContent = `${texts.network} (${error.name === "AbortError" ? "délai dépassé" : "connexion refusée"})`;
+    results.textContent = `${copy.network} (${error.name === "AbortError" ? copy.timeout : copy.apiUnavailable})`;
   } finally {
     setBusy(false, "");
   }
 }
 
 async function submitGpsResult(gpsVerified, coords = null, showBlockedMessage = true) {
-  setBusy(true, "Validation de la position...");
+  setBusy(true, copy.gpsValidating);
   try {
     const data = await postJson("/api/intake", {
       message: gpsVerified ? "Validation GPS de ma nouvelle position" : "Refus de la validation GPS",
@@ -308,6 +423,7 @@ async function submitGpsResult(gpsVerified, coords = null, showBlockedMessage = 
       gps_verified: gpsVerified,
       coords,
     });
+    applyDetectedLanguage(data);
     currentRequest = data.intake;
 
     if (data.status === "security_blocked") {
@@ -318,21 +434,20 @@ async function submitGpsResult(gpsVerified, coords = null, showBlockedMessage = 
     }
 
     if (data.status === "active") {
-      addMessage("Position validée. Je relance la recherche pour cette nouvelle destination.", "bot");
+      addMessage(`${copy.gpsValidated} ${copy.gpsMatch}`, "bot");
       await runMatch();
     }
   } catch {
     if (!gpsVerified) {
       securityBlocked = true;
       renderNoPractitioners(
-        "Demande non validée : changement de position non vérifié. "
-          + "Cliquez sur « Nouvelle demande » pour recommencer.",
+        copy.gpsBlocked,
       );
     } else {
-      addMessage(texts.unavailable, "bot");
+      addMessage(copy.unavailable, "bot");
       results.hidden = false;
       results.className = "results-state";
-      results.textContent = texts.unavailable;
+      results.textContent = copy.unavailable;
     }
   } finally {
     setBusy(false, "");
@@ -341,7 +456,7 @@ async function submitGpsResult(gpsVerified, coords = null, showBlockedMessage = 
 
 function triggerNativeGps() {
   if (!navigator.geolocation) {
-    rejectGps("La géolocalisation n'est pas prise en charge par ce navigateur.");
+    rejectGps(copy.gpsUnsupported);
     return;
   }
   try {
@@ -354,12 +469,12 @@ function triggerNativeGps() {
       },
       (error) => {
         const errorMessages = {
-          1: "L'accès à la position a été refusé.",
-          2: "La position actuelle n'est pas disponible.",
-          3: "La demande de position a expiré.",
+          1: copy.gpsDenied,
+          2: copy.gpsUnavailable,
+          3: copy.gpsTimeout,
         };
         rejectGps(
-          errorMessages[error.code] || "La position n'a pas pu être vérifiée.",
+          errorMessages[error.code] || copy.gpsError,
         );
       },
       {
@@ -368,7 +483,7 @@ function triggerNativeGps() {
       },
     );
   } catch {
-    rejectGps("La position n'a pas pu être vérifiée.");
+    rejectGps(copy.gpsError);
   }
 }
 
@@ -379,19 +494,12 @@ function rejectGps(reason) {
 
 function showGpsBlockedMessage(reason = "") {
   securityBlocked = true;
-  addMessage(
-    `${reason ? `${reason} ` : ""}Demande non validée : changement de position non vérifié. `
-      + "Cliquez sur « Nouvelle demande » pour recommencer.",
-    "bot",
-  );
-  renderNoPractitioners(
-    "Demande non validée : changement de position non vérifié. "
-      + "Cliquez sur « Nouvelle demande » pour recommencer.",
-  );
+  addMessage(`${reason ? `${reason} ` : ""}${copy.gpsBlocked}`, "bot");
+  renderNoPractitioners(copy.gpsBlocked);
 }
 
 async function submitMessage(text) {
-  if (busy || !text.trim()) return;
+  if (!text.trim() || busy) return;
   const submittedText = text.trim();
   input.value = "";
   stopDictation();
@@ -399,11 +507,11 @@ async function submitMessage(text) {
     addMessage(submittedText, "user");
     hideQuickReplies();
     addMessage(
-      "Demande non validée : changement de position non vérifié. Cliquez sur « Nouvelle demande » pour recommencer.",
+      copy.gpsBlocked,
       "bot",
     );
     renderNoPractitioners(
-      "Demande non validée : changement de position non vérifié. Cliquez sur « Nouvelle demande » pour recommencer.",
+      copy.gpsBlocked,
     );
     return;
   }
@@ -412,7 +520,7 @@ async function submitMessage(text) {
   const typedNoForPendingSwitch =
     currentRequest.status === "pending_context_switch"
     && /^(?:non|no|nao|nein|لا)(?:\b|[\s,.!]|$)/i.test(submittedText);
-  setBusy(true, texts.loadingIntake);
+  setBusy(true, copy.loadingIntake);
 
   try {
     const data = await postJson("/api/intake", {
@@ -420,6 +528,7 @@ async function submitMessage(text) {
       request: currentRequest,
       reset: false,
     });
+    applyDetectedLanguage(data);
     currentRequest = data.intake;
 
     if (data.chat_message) {
@@ -473,7 +582,7 @@ async function submitMessage(text) {
 
     if (data.intake.emergency) {
       renderEmergency(data.emergency_numbers || []);
-      addMessage(texts.emergencyChat, "bot");
+      addMessage(copy.emergencyChat, "bot");
       return;
     }
 
@@ -486,10 +595,10 @@ async function submitMessage(text) {
       results.textContent = question.question;
       if (question.field === "delay" && !data.quick_replies?.length) {
         showQuickReplies([
-          texts.quickImmediate,
-          texts.quickFiveHours,
-          texts.quickToday,
-          texts.quickTomorrow,
+          copy.quickImmediate,
+          copy.quickFiveHours,
+          copy.quickToday,
+          copy.quickTomorrow,
         ]);
       }
       return;
@@ -497,10 +606,10 @@ async function submitMessage(text) {
 
     await runMatch();
   } catch (error) {
-    addMessage(texts.unavailable, "bot");
+    addMessage(copy.unavailable, "bot");
     results.hidden = false;
     results.className = "results-state";
-    results.textContent = `${texts.network} (${error.name === "AbortError" ? "délai dépassé" : "API indisponible"})`;
+    results.textContent = `${copy.network} (${error.name === "AbortError" ? copy.timeout : copy.apiUnavailable})`;
   } finally {
     setBusy(false, "");
   }
@@ -545,15 +654,46 @@ quickReplies.addEventListener("click", (event) => {
 
 resetButton.addEventListener("click", resetAll);
 
+dictationButton.addEventListener("pointerdown", (event) => {
+  if (event.button !== undefined && event.button !== 0) return;
+  try {
+    dictationButton.setPointerCapture(event.pointerId);
+  } catch {
+    // Pointer capture is unavailable in a few older browsers.
+  }
+  pressTimer = window.setTimeout(() => {
+    pressTimer = null;
+    longPressStarted = true;
+    startDictation();
+  }, 300);
+});
+
+function finishVoicePress(suppressClick) {
+  if (pressTimer !== null) {
+    window.clearTimeout(pressTimer);
+    pressTimer = null;
+  }
+  if (!longPressStarted) return;
+  longPressStarted = false;
+  if (isDictating) stopDictation();
+  ignoreNextVoiceClick = suppressClick;
+}
+
+dictationButton.addEventListener("pointerup", () => finishVoicePress(true));
+dictationButton.addEventListener("pointercancel", () => finishVoicePress(false));
+
 dictationButton.addEventListener("click", () => {
+  if (ignoreNextVoiceClick) {
+    ignoreNextVoiceClick = false;
+    return;
+  }
   if (isDictating) stopDictation();
   else startDictation();
 });
 
 languageSelect.addEventListener("change", () => {
-  locale = languageSelect.value;
-  document.documentElement.lang = locale;
-  addMessage(texts.languageChanged[locale], "bot");
+  applyLocale(languageSelect.value);
+  addMessage(copy.languageChanged, "bot");
 });
 
 document.querySelector(".menu-toggle").addEventListener("click", (event) => {

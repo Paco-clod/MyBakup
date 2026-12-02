@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.intake.mistral_provider import MistralProvider
-from app.intake.mock_provider import MockProvider
+from app.intake.mock_provider import MOCK_TRANSLATIONS, MockProvider
 from app.intake.service import (
     DELAY_PROMPTS,
     LANGUAGE_QUESTIONS,
@@ -53,15 +53,36 @@ async def intake(payload: IntakeRequest) -> dict[str, object]:
         gps_verified=payload.gps_verified,
         gps_coords=payload.gps_coords or payload.coords,
     )
-    language = result.detected_language or "fr"
+    detected_language = result.detected_language or "fr"
+    language = (
+        detected_language
+        if detected_language in LOCATION_QUESTIONS
+        else "en"
+    )
     questions = {
         "location": LOCATION_QUESTIONS[language],
         "delay": DELAY_PROMPTS[language],
         "language": LANGUAGE_QUESTIONS[language],
     }
+    missing_fields = list(result.missing_fields)
+    preferred_field = {
+        "delay_confirmation": "delay",
+        "language_confirmation": "language",
+        "location_confirmation": "location",
+    }.get(str(observability.get("status", "")))
+    if preferred_field is not None and preferred_field in missing_fields:
+        missing_fields.remove(preferred_field)
+        missing_fields.insert(0, preferred_field)
     missing_questions = [
-        {"field": field, "question": questions[field]}
-        for field in result.missing_fields
+        {
+            "field": field,
+            "question": (
+                result.clarification_question
+                if index == 0 and result.clarification_question
+                else questions[field]
+            ),
+        }
+        for index, field in enumerate(missing_fields)
     ]
     quick_replies = observability.get("quick_replies") or []
     if (
@@ -98,6 +119,33 @@ async def intake(payload: IntakeRequest) -> dict[str, object]:
 @app.post("/api/match")
 def match(payload: MatchRequest) -> dict[str, object]:
     """Classe les praticiens uniquement si la demande ne relève pas d'une urgence."""
+    language = payload.request.detected_language or "fr"
+    copy = MOCK_TRANSLATIONS.get(language, MOCK_TRANSLATIONS["en"])
+    if payload.request.security_blocked or payload.request.status == "security_blocked":
+        return {
+            "emergency": False,
+            "emergency_numbers": [],
+            "results": [],
+            "practitioners": [],
+            "expanded": False,
+            "chat_message": copy["gps_blocked"],
+            "status": "security_blocked",
+        }
+    if payload.request.status == "destination_unavailable":
+        return {
+            "emergency": False,
+            "emergency_numbers": [],
+            "results": [],
+            "practitioners": [],
+            "expanded": False,
+            "chat_message": (
+                payload.request.information_message
+                or copy["unsupported_destination"].format(
+                    city=payload.request.location or ""
+                )
+            ),
+            "status": "destination_unavailable",
+        }
     if payload.request.emergency:
         cities = load_cities()
         emergency_numbers: list[str] = []
@@ -137,10 +185,7 @@ def match(payload: MatchRequest) -> dict[str, object]:
     is_complete = not payload.request.missing_fields
     chat_message = None
     if is_complete and not results:
-        chat_message = (
-            "Votre demande est complète, mais aucun praticien local ne correspond "
-            "exactement à ces critères pour le moment."
-        )
+        chat_message = payload.request.information_message or copy["no_results"]
     return {
         "emergency": False,
         "emergency_numbers": [],

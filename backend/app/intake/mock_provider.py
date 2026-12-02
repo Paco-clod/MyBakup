@@ -30,6 +30,210 @@ LANGUAGE_ALIASES = {
     "pt": ("portugais", "portuguese", "portugues"),
 }
 
+MOCK_TRANSLATIONS = {
+    "fr": {
+        "delay_question": (
+            "Pour quand souhaitez-vous ce rendez-vous (tout de suite, dans les 5 heures, "
+            "dans la journée, ou un créneau précis) ?"
+        ),
+        "delay_replies": ["Tout de suite (< 1h)", "Dans les 5 heures", "Dans la journée", "Demain"],
+        "location_question": "Dans quelle ville êtes-vous actuellement ?",
+        "unsupported_destination": (
+            "Désolé, {city} n'est pas encore couvert par notre réseau de praticiens locaux."
+        ),
+        "gps_blocked": (
+            "Demande non validée : changement de position non vérifié. "
+            "Cliquez sur « Nouvelle demande » pour recommencer."
+        ),
+        "no_results": (
+            "Votre demande est complète, mais aucun praticien local ne correspond "
+            "exactement à ces critères pour le moment."
+        ),
+        "network_error": (
+            "Impossible de joindre l’API. Le service peut être démarré ou indisponible."
+        ),
+        "emergency_title": "Urgence détectée",
+        "emergency_instruction": (
+            "Appelez immédiatement les numéros ci-dessous. "
+            "Ne cherchez pas de praticien sur cette page."
+        ),
+        "emergency_numbers": "Numéros d’urgence :",
+        "results_heading": "Professionnels recommandés",
+        "select_practitioner": "Sélectionner ce praticien",
+        "selected": "Sélectionné",
+        "spoken_language": "Langue parlée",
+        "other_languages": "Autres langues parlées",
+    },
+    "en": {
+        "delay_question": (
+            "When would you like this appointment (right away, within 5 hours, today, "
+            "or at a specific time)?"
+        ),
+        "delay_replies": ["Right away (< 1h)", "Within 5 hours", "Today", "Tomorrow"],
+        "location_question": "Which city are you currently in?",
+        "unsupported_destination": (
+            "Sorry, {city} is not yet covered by our local practitioner network."
+        ),
+        "gps_blocked": (
+            "Request not validated: the location change could not be verified. "
+            "Click “New request” to start again."
+        ),
+        "no_results": "No local practitioners are available for these exact criteria.",
+        "network_error": "Unable to reach the API. The service may be stopped or unavailable.",
+        "emergency_title": "Emergency detected",
+        "emergency_instruction": (
+            "Call the numbers below immediately. Do not search for a practitioner on this page."
+        ),
+        "emergency_numbers": "Emergency numbers:",
+        "results_heading": "Recommended professionals",
+        "select_practitioner": "Select this practitioner",
+        "selected": "Selected",
+        "spoken_language": "Spoken language",
+        "other_languages": "Other languages spoken",
+    },
+    "es": {
+        "delay_question": (
+            "¿Para cuándo desea esta cita (ahora mismo, dentro de 5 horas, durante el día "
+            "o en un horario concreto)?"
+        ),
+        "delay_replies": ["Ahora mismo (< 1 h)", "Dentro de 5 horas", "Durante el día", "Mañana"],
+        "location_question": "¿En qué ciudad se encuentra actualmente?",
+        "unsupported_destination": (
+            "Lo sentimos, nuestra red de profesionales locales aún no cubre {city}."
+        ),
+        "gps_blocked": (
+            "Solicitud no validada: no se pudo verificar el cambio de ubicación. "
+            "Haga clic en «Nueva solicitud» para empezar de nuevo."
+        ),
+        "no_results": "No hay profesionales locales disponibles para estos criterios exactos.",
+        "network_error": (
+            "No se puede conectar con la API. El servicio puede estar detenido o no disponible."
+        ),
+        "emergency_title": "Emergencia detectada",
+        "emergency_instruction": (
+            "Llame inmediatamente a los números indicados. No busque un profesional en esta página."
+        ),
+        "emergency_numbers": "Números de emergencia:",
+        "results_heading": "Profesionales recomendados",
+        "select_practitioner": "Seleccionar a este profesional",
+        "selected": "Seleccionado",
+        "spoken_language": "Idioma hablado",
+        "other_languages": "Otros idiomas hablados",
+    },
+    "it": {
+        "delay_question": (
+            "Per quando desidera questo appuntamento (subito, entro 5 ore, in giornata "
+            "o in una fascia oraria precisa)?"
+        ),
+        "delay_replies": ["Subito (< 1 ora)", "Entro 5 ore", "In giornata", "Domani"],
+        "location_question": "In quale città si trova attualmente?",
+        "unsupported_destination": (
+            "Spiacenti, {city} non è ancora coperta dalla nostra rete di professionisti locali."
+        ),
+        "gps_blocked": (
+            "Richiesta non convalidata: non è stato possibile verificare il cambio di posizione. "
+            "Fai clic su «Nuova richiesta» per ricominciare."
+        ),
+        "no_results": "Nessun professionista locale è disponibile per questi criteri esatti.",
+        "network_error": (
+            "Impossibile raggiungere l’API. Il servizio potrebbe essere "
+            "arrestato o non disponibile."
+        ),
+        "emergency_title": "Emergenza rilevata",
+        "emergency_instruction": (
+            "Chiama subito i numeri indicati. Non cercare un professionista su questa pagina."
+        ),
+        "emergency_numbers": "Numeri di emergenza:",
+        "results_heading": "Professionisti consigliati",
+        "select_practitioner": "Seleziona questo professionista",
+        "selected": "Selezionato",
+        "spoken_language": "Lingua parlata",
+        "other_languages": "Altre lingue parlate",
+    },
+    "pt": {
+        "delay_question": (
+            "Para quando deseja esta consulta (imediatamente, dentro de 5 horas, durante "
+            "o dia ou num horário específico)?"
+        ),
+        "delay_replies": ["Imediatamente (< 1 h)", "Dentro de 5 horas", "Durante o dia", "Amanhã"],
+        "location_question": "Em que cidade se encontra atualmente?",
+        "unsupported_destination": (
+            "Lamentamos, {city} ainda não está coberta pela nossa rede de profissionais locais."
+        ),
+        "gps_blocked": (
+            "Pedido não validado: não foi possível verificar a alteração da localização. "
+            "Clique em «Novo pedido» para recomeçar."
+        ),
+        "no_results": "Não há profissionais locais disponíveis para estes critérios exatos.",
+        "network_error": (
+            "Não foi possível contactar a API. O serviço pode estar parado ou indisponível."
+        ),
+        "emergency_title": "Emergência detetada",
+        "emergency_instruction": (
+            "Ligue imediatamente para os números abaixo. Não procure um profissional nesta página."
+        ),
+        "emergency_numbers": "Números de emergência:",
+        "results_heading": "Profissionais recomendados",
+        "select_practitioner": "Selecionar este profissional",
+        "selected": "Selecionado",
+        "spoken_language": "Idioma falado",
+        "other_languages": "Outros idiomas falados",
+    },
+    "de": {
+        "delay_question": (
+            "Wann möchten Sie den Termin (sofort, innerhalb von 5 Stunden, heute oder "
+            "zu einer bestimmten Zeit)?"
+        ),
+        "delay_replies": ["Sofort (< 1 Std.)", "Innerhalb von 5 Stunden", "Heute", "Morgen"],
+        "location_question": "In welcher Stadt befinden Sie sich derzeit?",
+        "unsupported_destination": (
+            "Leider wird {city} noch nicht von unserem lokalen Ärztenetzwerk abgedeckt."
+        ),
+        "gps_blocked": (
+            "Anfrage nicht bestätigt: Der Standortwechsel konnte nicht überprüft werden. "
+            "Klicken Sie auf „Neue Anfrage“, um neu zu beginnen."
+        ),
+        "no_results": "Für diese genauen Kriterien sind keine lokalen Fachkräfte verfügbar.",
+        "network_error": (
+            "Die API ist nicht erreichbar. Der Dienst ist möglicherweise "
+            "gestoppt oder nicht verfügbar."
+        ),
+        "emergency_title": "Notfall erkannt",
+        "emergency_instruction": (
+            "Rufen Sie sofort die unten angegebenen Nummern an. "
+            "Suchen Sie auf dieser Seite nicht nach einer Fachkraft."
+        ),
+        "emergency_numbers": "Notrufnummern:",
+        "results_heading": "Empfohlene Fachkräfte",
+        "select_practitioner": "Diese Fachkraft auswählen",
+        "selected": "Ausgewählt",
+        "spoken_language": "Gesprochene Sprache",
+        "other_languages": "Weitere gesprochene Sprachen",
+    },
+    "ar": {
+        "delay_question": "متى ترغب في هذا الموعد (فورًا، خلال 5 ساعات، اليوم، أم في وقت محدد)؟",
+        "delay_replies": ["فورًا (أقل من ساعة)", "خلال 5 ساعات", "اليوم", "غدًا"],
+        "location_question": "في أي مدينة تقيم حاليًا؟",
+        "unsupported_destination": (
+            "عذرًا، لا تشمل شبكة مقدمي الرعاية المحليين لدينا مدينة {city} حتى الآن."
+        ),
+        "gps_blocked": (
+            "لم يتم التحقق من الطلب: تعذر تأكيد تغيير الموقع. "
+            "انقر على «طلب جديد» للبدء من جديد."
+        ),
+        "no_results": "لا يتوفر مقدمو رعاية محليون لهذه المعايير المحددة.",
+        "network_error": "تعذر الاتصال بواجهة برمجة التطبيقات. قد تكون الخدمة متوقفة أو غير متاحة.",
+        "emergency_title": "تم اكتشاف حالة طارئة",
+        "emergency_instruction": "اتصل فورًا بالأرقام أدناه. لا تبحث عن مقدم رعاية في هذه الصفحة.",
+        "emergency_numbers": "أرقام الطوارئ:",
+        "results_heading": "مقدمو الرعاية الموصى بهم",
+        "select_practitioner": "اختر مقدم الرعاية هذا",
+        "selected": "تم الاختيار",
+        "spoken_language": "اللغة التي يتحدث بها",
+        "other_languages": "لغات أخرى يتحدث بها",
+    },
+}
+
 SPECIALTY_ALIASES = {
     "pediatrics": (
         "pediatre",

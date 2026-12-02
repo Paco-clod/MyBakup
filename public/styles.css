@@ -553,6 +553,48 @@ a { color: inherit; }
   font-weight: 800;
   font-size: 13px;
 }
+.language-details {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0;
+}
+.spoken-language {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  border: 1px solid #D0D5DD;
+  border-radius: 10px;
+  padding: 8px 10px;
+  color: #344054;
+  font-size: 13px;
+}
+.spoken-language.speaks-requested {
+  border-color: #A6F4C5;
+  background: #ECFDF3;
+  color: #067647;
+}
+.spoken-language.does-not-speak-requested {
+  border-color: #FEDF89;
+  background: #FFFAEB;
+  color: #B54708;
+}
+.language-match-badge {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.75);
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.other-languages {
+  margin: 0;
+  padding: 0 2px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
 .badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 .badge {
   border: 1px solid #FFD1BC;
@@ -596,6 +638,10 @@ button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 select:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+textarea:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
@@ -673,6 +719,7 @@ select:focus-visible {
   .message,
   .message-bubble { max-width: 100%; }
   .practitioner-card { margin: 12px 0 0; }
+  .spoken-language { align-items: flex-start; }
   .chat-card { height: min(460px, calc(100vh - 230px)); }
   .results-card { min-height: 420px; }
   .reassurance-card {

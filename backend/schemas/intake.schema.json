@@ -202,6 +202,52 @@
       ],
       "default": null,
       "title": "Preferred Language"
+    },
+    "detected_language": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Detected Language"
+    },
+    "clarification_question": {
+      "anyOf": [
+        {
+          "maxLength": 500,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Clarification Question"
+    },
+    "quick_replies": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 8,
+      "title": "Quick Replies",
+      "type": "array"
+    },
+    "information_message": {
+      "anyOf": [
+        {
+          "maxLength": 500,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Information Message"
     }
   },
   "title": "IntakeResult",

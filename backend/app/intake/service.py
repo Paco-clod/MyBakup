@@ -9,6 +9,7 @@ from typing import Any
 
 import yaml
 
+from app.intake.mock_provider import MOCK_TRANSLATIONS
 from app.intake.provider import LLMProvider
 from app.observability import log_intake_event
 from app.practitioner_store import load_practitioners
@@ -18,40 +19,12 @@ from app.schemas import IntakeResult
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
 
 DELAY_PROMPTS = {
-    "fr": (
-        "Pour quand souhaitez-vous ce rendez-vous (tout de suite, dans les 5 heures, "
-        "dans la journée, ou un créneau précis) ?"
-    ),
-    "en": (
-        "When would you like this appointment (right away, within 5 hours, today, "
-        "or at a specific time)?"
-    ),
-    "es": (
-        "¿Para cuándo desea esta cita (ahora mismo, dentro de 5 horas, durante el día "
-        "o en un horario concreto)?"
-    ),
-    "it": (
-        "Per quando desidera questo appuntamento (subito, entro 5 ore, in giornata "
-        "o in una fascia oraria precisa)?"
-    ),
-    "pt": (
-        "Para quando deseja esta consulta (imediatamente, dentro de 5 horas, durante "
-        "o dia ou num horário específico)?"
-    ),
-    "de": (
-        "Wann möchten Sie den Termin (sofort, innerhalb von 5 Stunden, heute oder "
-        "zu einer bestimmten Zeit)?"
-    ),
-    "ar": "متى ترغب في هذا الموعد (فورًا، خلال 5 ساعات، اليوم، أم في وقت محدد)؟",
+    language: copy["delay_question"]
+    for language, copy in MOCK_TRANSLATIONS.items()
 }
 DELAY_QUICK_REPLIES = {
-    "fr": ["Tout de suite (< 1h)", "Dans les 5 heures", "Dans la journée", "Demain"],
-    "en": ["Right away (< 1h)", "Within 5 hours", "Today", "Tomorrow"],
-    "es": ["Ahora mismo (< 1 h)", "Dentro de 5 horas", "Durante el día", "Mañana"],
-    "it": ["Subito (< 1 ora)", "Entro 5 ore", "In giornata", "Domani"],
-    "pt": ["Imediatamente (< 1 h)", "Dentro de 5 horas", "Durante o dia", "Amanhã"],
-    "de": ["Sofort (< 1 Std.)", "Innerhalb von 5 Stunden", "Heute", "Morgen"],
-    "ar": ["فورًا (أقل من ساعة)", "خلال 5 ساعات", "اليوم", "غدًا"],
+    language: copy["delay_replies"]
+    for language, copy in MOCK_TRANSLATIONS.items()
 }
 
 LANGUAGE_NAMES = {
@@ -155,13 +128,8 @@ LANGUAGE_QUICK_REPLIES = {
 }
 
 LOCATION_QUESTIONS = {
-    "fr": "Dans quelle ville êtes-vous actuellement ?",
-    "en": "Which city are you currently in?",
-    "es": "¿En qué ciudad se encuentra actualmente?",
-    "it": "In quale città si trova attualmente?",
-    "pt": "Em que cidade se encontra atualmente?",
-    "de": "In welcher Stadt befinden Sie sich derzeit?",
-    "ar": "في أي مدينة تقيم حاليًا؟",
+    language: copy["location_question"]
+    for language, copy in MOCK_TRANSLATIONS.items()
 }
 
 LANGUAGE_QUESTIONS = {
@@ -212,13 +180,8 @@ LOCAL_LANGUAGE_LABELS = {
 }
 
 UNSUPPORTED_DESTINATION_MESSAGES = {
-    "fr": ("Désolé, {city} n'est pas encore couvert par notre réseau de praticiens locaux."),
-    "en": "Sorry, {city} is not yet covered by our local practitioner network.",
-    "es": "Lo sentimos, nuestra red de profesionales locales aún no cubre {city}.",
-    "it": ("Spiacenti, {city} non è ancora coperta dalla nostra rete di professionisti locali."),
-    "pt": ("Lamentamos, {city} ainda não está coberta pela nossa rede de profissionais locais."),
-    "de": "Leider wird {city} noch nicht von unserem lokalen Ärztenetzwerk abgedeckt.",
-    "ar": "عذرًا، لا تشمل شبكة مقدمي الرعاية المحليين لدينا مدينة {city} حتى الآن.",
+    language: copy["unsupported_destination"]
+    for language, copy in MOCK_TRANSLATIONS.items()
 }
 
 CONTEXT_SWITCH_PROMPTS = {
@@ -261,31 +224,7 @@ CONTEXT_SWITCH_REPLIES = {
     "ar": ["نعم، إنه لأحد الأقارب", "لا، إنه لي"],
 }
 GPS_BLOCKED_MESSAGES = {
-    "fr": (
-        "Demande non validée : changement de position non vérifié. "
-        "Cliquez sur « Nouvelle demande » pour recommencer."
-    ),
-    "en": (
-        "Request not validated: the location change could not be verified. "
-        "Click “New request” to start again."
-    ),
-    "es": (
-        "Solicitud no validada: no se pudo verificar el cambio de ubicación. "
-        "Haga clic en «Nueva solicitud» para empezar de nuevo."
-    ),
-    "it": (
-        "Richiesta non convalidata: non è stato possibile verificare il cambio di "
-        "posizione. Fai clic su «Nuova richiesta» per ricominciare."
-    ),
-    "pt": (
-        "Pedido não validado: não foi possível verificar a alteração da localização. "
-        "Clique em «Novo pedido» para recomeçar."
-    ),
-    "de": (
-        "Anfrage nicht bestätigt: Der Standortwechsel konnte nicht überprüft werden. "
-        "Klicken Sie auf „Neue Anfrage“, um neu zu beginnen."
-    ),
-    "ar": ("لم يتم التحقق من الطلب: تعذر تأكيد تغيير الموقع. انقر على «طلب جديد» للبدء من جديد."),
+    language: copy["gps_blocked"] for language, copy in MOCK_TRANSLATIONS.items()
 }
 
 LANGUAGE_ALIASES = {
@@ -700,6 +639,7 @@ class IntakeService:
                 update={
                     "emergency": True,
                     "missing_fields": [],
+                    "detected_language": detected_language,
                 }
             )
             observability = self._observability(start)
@@ -715,34 +655,14 @@ class IntakeService:
             return result, emergency_numbers, observability
 
         destination, destination_country = self.find_destination(message)
-        if destination and not _is_covered_destination(destination):
-            result = (previous or IntakeResult()).model_copy(
-                update={
-                    "location": destination,
-                    "country": destination_country,
-                    "status": "destination_unavailable",
-                    "pending_location": None,
-                    "pending_country": None,
-                    "missing_fields": [],
-                    "detected_language": detected_language,
-                }
-            )
-            observability = self._observability(start)
-            observability.update(
-                {
-                    "status": "destination_unavailable",
-                    "action": None,
-                    "quick_replies": [],
-                    "chat_message": UNSUPPORTED_DESTINATION_MESSAGES[detected_language].format(
-                        city=destination
-                    ),
-                    "practitioners": [],
-                }
-            )
-            log_intake_event(observability)
-            return result, [], observability
 
-        if destination and previous and previous.location and previous.location != destination:
+        if (
+            destination
+            and _is_covered_destination(destination)
+            and previous
+            and previous.location
+            and previous.location != destination
+        ):
             relation = previous.patient_relation or self.detect_relation(message)
             if relation in {"child", "relative", "other"}:
                 result = previous.model_copy(
@@ -804,7 +724,17 @@ class IntakeService:
 
         self.calls += 1
         result = await self.provider.extract(message, previous)
+        detected_language = (
+            result.detected_language
+            or detected_language
+        )
+        message_language = (
+            detected_language if detected_language in LANGUAGE_NAMES else "en"
+        )
         result.detected_language = detected_language
+        if destination and not result.location:
+            result.location = destination
+            result.country = destination_country
         if previous and selected_language:
             result = result.model_copy(
                 update={
@@ -814,24 +744,30 @@ class IntakeService:
                 }
             )
 
-        if result.location and not _is_covered_destination(result.location):
+        destination = destination or result.location
+        if destination and not _is_covered_destination(destination):
             result = result.model_copy(
                 update={
-                    "country": result.country,
+                    "location": destination,
+                    "country": destination_country or result.country,
                     "status": "destination_unavailable",
                     "missing_fields": [],
                     "detected_language": detected_language,
                 }
             )
             observability = self._observability(start)
+            chat_message = result.information_message or (
+                UNSUPPORTED_DESTINATION_MESSAGES[message_language].format(
+                    city=destination
+                )
+            )
+            result.information_message = chat_message
             observability.update(
                 {
                     "status": "destination_unavailable",
                     "action": None,
                     "quick_replies": [],
-                    "chat_message": UNSUPPORTED_DESTINATION_MESSAGES[detected_language].format(
-                        city=result.location
-                    ),
+                    "chat_message": chat_message,
                     "practitioners": [],
                 }
             )
@@ -853,17 +789,26 @@ class IntakeService:
         result.missing_fields = missing
         observability = self._observability(start)
         if "delay" in missing:
-            message_language = detected_language
+            quick_replies = (
+                result.quick_replies
+                if len(result.quick_replies) == 4
+                else DELAY_QUICK_REPLIES[message_language]
+            )
+            chat_message = (
+                result.clarification_question
+                or DELAY_PROMPTS[message_language]
+            )
+            result.quick_replies = quick_replies
+            result.clarification_question = chat_message
             observability.update(
                 {
                     "status": "delay_confirmation",
                     "action": None,
-                    "quick_replies": DELAY_QUICK_REPLIES[message_language],
-                    "chat_message": DELAY_PROMPTS[message_language],
+                    "quick_replies": quick_replies,
+                    "chat_message": chat_message,
                 }
             )
-        elif "language" in missing:
-            message_language = detected_language
+        elif "language" in missing and "location" not in missing:
             country_to_language = {
                 "Espagne": "es",
                 "Portugal": "pt",
@@ -888,6 +833,9 @@ class IntakeService:
                 if code and code in LANGUAGE_NAMES[message_language] and code not in ordered_codes:
                     ordered_codes.append(code)
             quick_replies = [LANGUAGE_NAMES[message_language][code] for code in ordered_codes]
+            if result.quick_replies:
+                quick_replies = result.quick_replies
+            result.quick_replies = quick_replies
 
             destination_name = result.location or "la destination"
             detected_label = LANGUAGE_NAMES[message_language][message_language]
@@ -907,6 +855,24 @@ class IntakeService:
                     "status": "language_confirmation",
                     "action": None,
                     "quick_replies": quick_replies,
+                    "chat_message": (
+                        result.clarification_question or chat_message
+                    ),
+                }
+            )
+            result.clarification_question = (
+                result.clarification_question or chat_message
+            )
+        elif "location" in missing:
+            chat_message = result.clarification_question or LOCATION_QUESTIONS[
+                message_language
+            ]
+            result.clarification_question = chat_message
+            observability.update(
+                {
+                    "status": "location_confirmation",
+                    "action": None,
+                    "quick_replies": [],
                     "chat_message": chat_message,
                 }
             )

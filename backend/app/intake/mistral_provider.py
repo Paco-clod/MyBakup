@@ -10,7 +10,8 @@ from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
 from app.intake.mock_provider import MockProvider
-from app.referentials import load_cities, load_motif_specialties
+from app.practitioner_store import load_practitioners
+from app.referentials import load_cities, load_languages, load_motif_specialties
 from app.schemas import IntakeResult
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -22,19 +23,30 @@ def normalize(text: str) -> str:
     decomposed = unicodedata.normalize("NFD", text)
     return "".join(char for char in decomposed if not unicodedata.combining(char)).lower()
 
-SYSTEM_PROMPT = """Tu es un extracteur strict de demande voyageur, jamais un médecin.
-Extrais uniquement les champs conformes au JSON Schema fourni.
-Supporte le français, anglais, espagnol, italien, portugais et l'arabe/franglais.
-Normalise language en fr/en/es/it/pt/de.
-Normalise specialty en pediatrics/general_practice/ent/dermatology/cardiology/dentist.
-Normalise les demandes pédiatriques (« pour mon enfant », « bébé »,
-« fils », « fille ») en pediatrics.
-Normalise les douleurs dentaires en dentist.
-Accepte les fautes de frappe, reformulations et abréviations.
-Ne jamais inventer de praticien, de ville, de diagnostic ou d'avis médical.
-Si une information est absente, mets la valeur à null. La sortie doit être un objet JSON.
-Les signaux d'urgence doivent rester booléens.
-Le champ emergency ne doit être vrai que pour des signaux explicites.
+SYSTEM_PROMPT = """You are a strict travel-care intake extractor, never a doctor.
+Extract the request fields according to the supplied JSON schema.
+Detect detected_language from the patient's current message, independently of any
+previous request, preferred practitioner language, or interface language. Return
+its ISO 639-1 code where available (for example fr, en, es, it, pt, de, ar).
+Write clarification_question, every quick_replies item, and information_message
+exclusively in the exact language of the patient's current message. Do not mix
+languages. If a clarification is needed, ask one concise question, preferring delay when
+missing, then destination, then practitioner language. When delay is missing, offer exactly four
+concrete choices: immediately (under one hour), within five hours, today, and
+tomorrow. When asking about practitioner language, offer choices only from
+available_languages. Set information_message to a concise localized explanation to show when
+no practitioners match, or when the requested destination is not in covered_cities.
+Use null for unused clarification_question and [] for unused quick replies.
+Use the previous request only to preserve facts the patient did not change.
+The covered_cities in the user context are the only supported destinations. If the
+requested destination is not covered, explain that clearly in information_message
+in the patient's message language.
+Normalize specialty to pediatrics/general_practice/ent/dermatology/cardiology/dentist.
+Normalize pediatric requests (child, baby, son, daughter) to pediatrics and dental
+pain to dentist. Accept typos and natural reformulations.
+Never invent a practitioner, city, diagnosis, or medical advice. Set absent intake
+values to null, and keep emergency boolean. Set emergency true only for explicit
+emergency signals.
 """
 
 
@@ -69,7 +81,26 @@ class MistralProvider:
             "model": self.model,
             "messages": [
                 {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": message},
+                {
+                    "role": "user",
+                    "content": json.dumps(
+                        {
+                            "patient_message": message,
+                            "previous_request": (
+                                previous.model_dump() if previous else None
+                            ),
+                            "covered_cities": sorted(
+                                {
+                                    practitioner.city
+                                    for practitioner in load_practitioners()
+                                    if practitioner.active
+                                }
+                            ),
+                            "available_languages": load_languages(),
+                        },
+                        ensure_ascii=False,
+                    ),
+                },
             ],
             "response_format": {"type": "json_object"},
             "temperature": 0,
@@ -122,6 +153,13 @@ class MistralProvider:
         """Valide strictement JSON Schema, puis corrige les valeurs avec les référentiels locaux."""
         Draft202012Validator(self.schema).validate(raw)
         result = IntakeResult.model_validate(raw)
+        detected_language = raw.get("detected_language")
+        if isinstance(detected_language, str):
+            detected_language = detected_language.strip().lower()
+            if not detected_language.isalpha() or not 2 <= len(detected_language) <= 3:
+                detected_language = None
+        else:
+            detected_language = None
 
         cities = load_cities()
         value = message.lower()
@@ -135,8 +173,12 @@ class MistralProvider:
                 break
 
         if location not in cities:
-            location = None
-            country = None
+            candidate = str(location).strip() if location else ""
+            if candidate and normalize(candidate) in normalize(message):
+                country = None
+            else:
+                location = None
+                country = None
 
         language = result.language
         language_aliases = {
@@ -153,6 +195,8 @@ class MistralProvider:
             "es": {"es", "espagnol", "espanol", "spanish"},
             "it": {"it", "italien", "italiano", "italian"},
             "pt": {"pt", "portugais", "portugues", "portuguese"},
+            "de": {"de", "allemand", "deutsch", "german", "alemán", "alemao"},
+            "ar": {"ar", "arabe", "arabic", "árabe", "عربي", "العربية"},
         }
         language_value = str(language).lower() if language else ""
         language = next(
@@ -212,6 +256,7 @@ class MistralProvider:
         result.location = location
         result.country = country
         result.language = language
+        result.detected_language = detected_language
         if language:
             result.language_confirmed = True
             result.preferred_language = language

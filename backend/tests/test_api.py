@@ -155,9 +155,8 @@ def test_english_intake_questions_follow_message_language() -> None:
     assert body["detected_language"] == "en"
     assert body["intake"]["detected_language"] == "en"
     assert body["chat_message"].startswith("Would you like a practitioner who speaks English")
-    assert all(
-        "Which city" in item["question"] or "confirm" in item["question"]
-        for item in body["missing_questions"]
+    assert body["missing_questions"][0]["question"].startswith(
+        "Would you like a practitioner who speaks English"
     )
 
 
@@ -183,6 +182,40 @@ def test_unsupported_city_is_reported_in_user_language_on_first_turn() -> None:
     assert unlisted_city["status"] == "destination_unavailable"
     assert unlisted_city["intake"]["location"] == "Tokyo"
     assert unlisted_city["missing_questions"] == []
+
+
+def test_unsupported_destinations_use_the_detected_message_language() -> None:
+    cases = [
+        ("Estoy en Doha y necesito un médico hoy.", "Lo sentimos"),
+        ("Ich bin in Doha und brauche heute einen Arzt.", "Leider"),
+        ("أنا في Doha وأحتاج إلى طبيب", "عذرًا"),
+    ]
+    for message, expected_prefix in cases:
+        body = client.post("/api/intake", json={"message": message}).json()
+        assert body["status"] == "destination_unavailable"
+        assert body["chat_message"].startswith(expected_prefix)
+        assert body["practitioners"] == []
+        assert body["missing_questions"] == []
+
+
+def test_match_route_never_returns_practitioners_for_a_gps_blocked_request() -> None:
+    response = client.post(
+        "/api/match",
+        json={
+            "request": {
+                "location": "Lisbonne",
+                "security_blocked": True,
+                "status": "security_blocked",
+                "detected_language": "en",
+            }
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["results"] == []
+    assert response.json()["practitioners"] == []
+    assert response.json()["status"] == "security_blocked"
+    assert response.json()["chat_message"].startswith("Request not validated")
 
 
 def test_gps_success_accepts_coords_payload_key() -> None:

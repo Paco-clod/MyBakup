@@ -27,6 +27,9 @@ class IntakeResult(BaseModel):
     preferred_language: str | None = None
     detected_language: str | None = None
     security_blocked: bool = False
+    clarification_question: str | None = Field(default=None, max_length=500)
+    quick_replies: list[str] = Field(default_factory=list, max_length=8)
+    information_message: str | None = Field(default=None, max_length=500)
 
 
 class Practitioner(BaseModel):
