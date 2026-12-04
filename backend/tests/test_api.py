@@ -1,13 +1,18 @@
+from datetime import datetime
+
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.main import app, available_appointment_slots
+from app.schemas import Practitioner
 
 client = TestClient(app)
 
 
 def _booking_payload(practitioner: dict[str, object]) -> dict[str, object]:
+    slots = available_appointment_slots(Practitioner.model_validate(practitioner))
     return {
         "practitioner_id": practitioner["id"],
+        "slot_start": slots[0].starts_at.isoformat(),
         "request": {
             "location": practitioner["city"],
             "country": practitioner["country"],
@@ -26,6 +31,59 @@ def test_health_and_practitioner_routes() -> None:
     assert len(response.json()) >= 80
 
 
+def test_static_page_is_served_with_gzip_compression() -> None:
+    response = client.get("/", headers={"Accept-Encoding": "gzip"})
+
+    assert response.status_code == 200
+    assert response.headers["content-encoding"] == "gzip"
+
+
+def test_match_returns_two_timezone_aware_demo_appointment_slots() -> None:
+    practitioner = client.get("/api/practitioners").json()[0]
+    request = {
+        "location": practitioner["city"],
+        "country": practitioner["country"],
+        "language": practitioner["languages"][0],
+        "specialty": practitioner["specialty"],
+        "delay": "Demain",
+    }
+
+    response = client.post("/api/match", json={"request": request})
+
+    assert response.status_code == 200
+    result = next(
+        item
+        for item in response.json()["results"]
+        if item["praticien"]["id"] == practitioner["id"]
+    )
+    assert len(result["available_slots"]) == 2
+    assert all(
+        slot["timezone"]
+        and datetime.fromisoformat(slot["starts_at"]).utcoffset() is not None
+        for slot in result["available_slots"]
+    )
+
+
+def test_eco_intake_uses_local_provider(monkeypatch) -> None:
+    from app import main as main_module
+
+    def fail_if_shared_provider_is_used(*_args, **_kwargs):
+        raise AssertionError("Eco mode must not use the shared provider")
+
+    monkeypatch.setattr(
+        main_module.intake_service,
+        "process",
+        fail_if_shared_provider_is_used,
+    )
+    response = client.post(
+        "/api/intake",
+        json={"message": "I need a doctor in Lisbon today", "eco_mode": True},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["intake"]["location"] == "Lisbonne"
+
+
 def test_emergency_intake_returns_numbers_without_matching() -> None:
     response = client.post(
         "/api/intake",
@@ -35,6 +93,17 @@ def test_emergency_intake_returns_numbers_without_matching() -> None:
     body = response.json()
     assert body["intake"]["emergency"] is True
     assert "112" in body["emergency_numbers"]
+
+
+def test_german_and_arabic_emergency_quick_starts_are_detected() -> None:
+    for message in (
+        "Ich habe einen medizinischen Notfall und brauche sofort Hilfe.",
+        "لدي حالة طبية طارئة وأحتاج إلى مساعدة فورية.",
+    ):
+        response = client.post("/api/intake", json={"message": message})
+
+        assert response.status_code == 200
+        assert response.json()["intake"]["emergency"] is True
 
 
 def test_lea_scenario_top_pediatrician_after_delay_answer() -> None:
@@ -259,6 +328,16 @@ def test_declined_booking_can_be_simulated_without_payment() -> None:
         f"/api/bookings/{created['id']}/response",
         json={"decision": "accepted"},
     ).status_code == 409
+
+
+def test_booking_rejects_slots_not_currently_offered() -> None:
+    practitioner = client.get("/api/practitioners").json()[0]
+    payload = _booking_payload(practitioner)
+    payload["slot_start"] = "2000-01-01T14:30:00+00:00"
+
+    response = client.post("/api/bookings", json=payload)
+
+    assert response.status_code == 409
 
 
 def test_gps_blocked_request_cannot_create_booking() -> None:

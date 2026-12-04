@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 
 
 class IntakeResult(BaseModel):
@@ -60,6 +60,13 @@ class CriterionDetail(BaseModel):
     explanation: str
 
 
+class AppointmentSlot(BaseModel):
+    """Créneau de démonstration disponible dans le fuseau local du praticien."""
+
+    starts_at: AwareDatetime
+    timezone: str
+
+
 class MatchResult(BaseModel):
     """Résultat de classement d'un praticien."""
 
@@ -68,6 +75,7 @@ class MatchResult(BaseModel):
     details: dict[str, CriterionDetail]
     explanation: str
     distanceKm: float | None = None
+    available_slots: list[AppointmentSlot] = Field(default_factory=list)
 
 
 class IntakeRequest(BaseModel):
@@ -79,6 +87,7 @@ class IntakeRequest(BaseModel):
     gps_verified: bool | None = None
     gps_coords: dict[str, float] | None = None
     coords: dict[str, float] | None = None
+    eco_mode: bool = False
 
 
 class MatchRequest(BaseModel):
@@ -92,6 +101,7 @@ class BookingCreateRequest(BaseModel):
 
     practitioner_id: str = Field(min_length=1)
     request: IntakeResult
+    slot_start: AwareDatetime
 
 
 class BookingResponseRequest(BaseModel):

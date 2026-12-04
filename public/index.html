@@ -5,9 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#FFFFFF">
   <title>MyBakup — Trouver un médecin</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -31,6 +28,9 @@
       </div>
 
       <div class="nav-actions">
+        <button id="eco-toggle" class="eco-toggle" type="button" aria-pressed="false" data-i18n="ecoToggle">
+          🌱 Eco
+        </button>
         <label class="language-picker">
           <span aria-hidden="true">🌐</span>
           <span class="sr-only" data-i18n="chooseLanguage">Choisir la langue</span>
@@ -76,6 +76,13 @@
             </div>
 
             <div id="quick-replies" class="quick-replies-bar" aria-label="Réponses rapides" data-i18n-aria-label="quickRepliesLabel" hidden></div>
+            <div class="quick-starts" aria-label="Besoins fréquents" data-i18n-aria-label="quickStartLabel">
+              <span data-i18n="quickStartLabel">Besoins fréquents</span>
+              <button type="button" data-quick-start="fever" data-i18n="quickStartFever">🤒 Fièvre / Enfant</button>
+              <button type="button" data-quick-start="dental" data-i18n="quickStartDental">🦷 Douleur dentaire</button>
+              <button type="button" data-quick-start="general" data-i18n="quickStartGeneral">🩺 Médecin généraliste</button>
+              <button type="button" data-quick-start="emergency" data-i18n="quickStartEmergency">🚨 Urgence</button>
+            </div>
 
             <form id="chat-form" class="composer-box">
               <textarea
@@ -187,6 +194,7 @@
         <a href="#">Gérer mes cookies</a>
       </section>
     </div>
+    <p class="eco-badge" data-i18n="ecoBadge">🌱 Écoconçu • Page &lt; 120 Ko transférés (gzip) • IA frugale &amp; Privacy-by-Design (RGPD)</p>
     <div class="copyright">© 2026 MyBakup. Tous droits réservés.</div>
   </footer>
 

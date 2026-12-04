@@ -219,56 +219,69 @@ cd backend
 .venv\Scripts\python.exe scripts/run_evaluation.py
 ```
 
-## 5.5 Numérique responsable & MLOps
+## 5.5 Démarche de Numérique Responsable
 
-### Sobriété algorithmique
+### 1. Sobriété algorithmique — IA frugale
 
-Mistral utilise `mistral-small-latest`, un modèle compact. Les prompts sont courts et
-la température est fixée à zéro pour la reproductibilité. Les urgences sont détectées
-avant tout appel externe, et le matching ne contacte jamais Mistral. Le fallback local
-rend la recherche disponible sans clé API ni appel facturé.
+Le fournisseur Mistral configuré utilise le modèle compact `mistral-small-latest`.
+Les prompts restent courts, la température est déterministe et la réponse est
+contrainte au JSON métier validé par JSON Schema et Pydantic. Le mode « Éco-Roaming »
+transmet `eco_mode=true` à l'API, qui choisit explicitement un `MockProvider` local
+pour cette requête; il ne modifie pas le fournisseur partagé et ne crée donc pas de
+course entre sessions. Les urgences sont reconnues avant l'appel fournisseur et le
+matching est déterministe en Python : ces deux traitements n'appellent jamais le LLM.
+Le mode Éco ne fait pas d'appel Mistral. Le fallback local reste aussi disponible si
+Mistral n'est pas configuré ou échoue.
 
-### Écoconception
+### 2. Écoconception logicielle et Web
 
-Le front reste en HTML, CSS et JavaScript modulaires sans framework lourd. Le serveur
-statique est léger. Les scripts `scripts/check_contrast.py` vérifient les contrastes
-RGAA/WCAG et `scripts/extract_palette.py` documente l'identité visuelle. Le coût
-infrastructure est limité à un processus FastAPI, sans GPU dédié ni cluster.
+L'interface repose sur du HTML, CSS et JavaScript natifs, sans framework front-end
+lourd. Les polices distantes ne sont pas chargées; le navigateur utilise les polices
+système. Le mode Éco-Roaming réduit animations, transitions et ombres et fait passer
+la structuration des demandes par le fournisseur local. Le pied de page annonce un
+budget de transfert inférieur à 120 Ko gzip pour la page et ses ressources de première
+partie. La somme gzip mesurée des ressources servies (HTML, CSS, JavaScript,
+traductions et logo) est de 85 691 octets dans cette version; le middleware gzip
+FastAPI compresse les réponses de plus de 500 octets. Cette mesure n'inclut pas les API
+ni les capacités réseau propres au navigateur.
 
-La dictée vocale utilise uniquement la Web Speech API du navigateur et sa
-reconnaissance locale prise en charge par celui-ci ; aucune connexion spécifique
-n'est facturée par MyBakup et aucun flux audio n'est envoyé à l'API FastAPI. Le budget
-fonctionnel supplémentaire reste donc à 0 €.
+Le service de démonstration fonctionne sans serveur GPU dédié et ne facture pas de
+ressource IA lorsque le mode local est activé. Ce constat décrit cette configuration
+de démonstration et non le coût d'un futur service de production.
 
-### Gouvernance de session et géolocalisation
+### 3. Accessibilité numérique — RGAA / WCAG
 
-La géolocalisation native n'est demandée qu'après une confirmation explicite négative
-concernant l'utilisation pour soi. Le navigateur fournit les coordonnées brutes au
-front-end, qui les transmet au backend avec `gps_verified=true` ou `false`. L'appel
-attend au plus 35 secondes; un seul réessai est proposé après `TIMEOUT`, tandis qu'un
-refus explicite ou une incohérence avec le centre de la destination bloque la demande.
-Un fuseau horaire différent ne constitue pas à lui seul une incohérence. Après un
-refus ou une validation GPS incohérente, `security_blocked=true` verrouille toute la
-session côté backend et front-end. Aucun nouveau message n'est traité et
-`practitioners=[]` reste garanti jusqu'au clic sur « Nouvelle demande », seul moyen
-de réinitialiser ce verrou. Cette mesure réduit les erreurs de destination; elle ne
-détecte ni ne neutralise les VPN.
+Le formulaire conserve une hiérarchie visuelle lisible, une navigation clavier, des
+libellés accessibles et des réponses rapides pour limiter la saisie. La dictée utilise
+la Web Speech API si le navigateur la prend en charge; le traitement vocal dépend de
+l'implémentation du navigateur et n'est pas garanti localement sur tous les appareils.
+Le contrôle des contrastes est automatisable avec `scripts/check_contrast.py`.
+Les préférences système `prefers-reduced-motion` et le mode Éco suppriment les
+animations non essentielles. Ces mesures ne constituent pas, à elles seules, une
+certification RGAA/WCAG.
 
-### MLOps, confidentialité et résilience
+### 4. Éthique, sécurité et Privacy-by-Design (RGPD)
 
-- fallback automatique mock/Mistral ;
-- version du prompt et durée exposées dans les métadonnées ;
-- évaluations reproductibles avec graine des données fictives ;
-- logs structurés sans texte brut utilisateur ;
-- aucune donnée patient réelle ;
-- données stockées localement pour la démonstration ;
-- souveraineté européenne à vérifier contractuellement pour Mistral AI ;
-- secrets chargés depuis `.env`, interdit au dépôt Git.
+Le backend ne conserve pas les motifs médicaux dans le stockage de réservations, qui
+est éphémère et en mémoire pour la démonstration. La conception des logs
+(`observability.py`) évite d'émettre le texte médical brut. En mode normal, le message
+est transmis au fournisseur Mistral configuré; le contrat, la base légale, la
+localisation et les règles de rétention du sous-traitant doivent être vérifiés avant
+toute mise en production.
+Le matching ne déduit pas la langue depuis la nationalité : il utilise les langues
+déclarées par les praticiens et des règles explicables.
 
-### Éthique et équité
-
-Le matching ne déduit aucun avantage linguistique du pays ou de la nationalité.
-Les spécialistes sont filtrés avant le scoring. Les raisons sont affichées, les poids
-sont externes et la spécialité exacte est prioritaire. Cette transparence réduit le
-risque mais ne remplace pas une validation clinique et l'approbation des règles métier
-avec MyBakup.
+La géolocalisation native n'est demandée qu'après confirmation explicite. Le contrôle
+compare les coordonnées au centre de la destination et ne se sert pas du fuseau horaire
+comme preuve. Il s'agit d'une heuristique de cohérence géographique, pas d'un détecteur
+ou bloqueur de VPN; les coordonnées navigateur peuvent être imprécises ou falsifiées.
+Un refus GPS ou une incohérence bloque la session jusqu'à une nouvelle demande. La
+réservation est une simulation : le praticien doit confirmer avant que l'interface
+n'affiche l'étape de paiement, et aucun paiement n'est réellement exécuté. L'escalade
+SLA de 10 minutes est une simulation vocale dans le navigateur, pas un appel réel au
+praticien. Les données et disponibilités de démonstration ne valent pas une promesse
+de prise en charge médicale réelle. Les deux horaires proposés sont des créneaux
+fictifs calculés à partir du champ de disponibilité de démonstration; ils ne reflètent
+pas un agenda praticien en temps réel. L'export `.ics` n'est proposé qu'après
+confirmation simulée. La fiche de liaison affiche le motif structuré d'origine et une
+traduction locale déterministe; elle ne constitue pas une traduction clinique certifiée.

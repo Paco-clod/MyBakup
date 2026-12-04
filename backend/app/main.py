@@ -1,9 +1,12 @@
 """Application FastAPI du backend MyBakup."""
 
+from datetime import datetime, time, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.booking_store import (
@@ -26,6 +29,7 @@ from app.matching.engine import MatchingEngine
 from app.practitioner_store import load_practitioners
 from app.referentials import load_cities
 from app.schemas import (
+    AppointmentSlot,
     BookingCreateRequest,
     BookingResponseRequest,
     IntakeRequest,
@@ -35,6 +39,7 @@ from app.schemas import (
 )
 
 app = FastAPI(title="MyBakup Backend", version="0.1.0")
+app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
@@ -55,11 +60,55 @@ else:
 intake_service = IntakeService(intake_provider)
 matching_engine = MatchingEngine()
 
+COUNTRY_TIMEZONES = {
+    "Allemagne": "Europe/Berlin",
+    "Espagne": "Europe/Madrid",
+    "France": "Europe/Paris",
+    "Italie": "Europe/Rome",
+    "Portugal": "Europe/Lisbon",
+    "Qatar": "Asia/Qatar",
+    "Royaume-Uni": "Europe/London",
+}
+
+
+def available_appointment_slots(
+    practitioner: Practitioner,
+) -> list[AppointmentSlot]:
+    """Construit deux créneaux fictifs à partir de la disponibilité de démonstration."""
+    timezone_name = COUNTRY_TIMEZONES.get(practitioner.country, "UTC")
+    try:
+        local_now = datetime.now(ZoneInfo(timezone_name))
+    except ZoneInfoNotFoundError:
+        timezone_name = "UTC"
+        local_now = datetime.now(ZoneInfo("UTC"))
+
+    starts: list[datetime] = []
+    for day_offset in range(3):
+        if day_offset == 0 and not practitioner.availableToday:
+            continue
+        slot_day = local_now.date() + timedelta(days=day_offset)
+        starts.extend(
+            datetime.combine(slot_day, slot_time, tzinfo=local_now.tzinfo)
+            for slot_time in (time(14, 30), time(16, 15))
+            if datetime.combine(
+                slot_day,
+                slot_time,
+                tzinfo=local_now.tzinfo,
+            ) > local_now
+        )
+        if len(starts) >= 2:
+            break
+    return [
+        AppointmentSlot(starts_at=start, timezone=timezone_name)
+        for start in starts[:2]
+    ]
+
 
 @app.post("/api/intake")
 async def intake(payload: IntakeRequest) -> dict[str, object]:
     """Structure la demande et ajoute uniquement les questions non couvertes."""
-    result, emergency_numbers, observability = await intake_service.process(
+    service = IntakeService(MockProvider()) if payload.eco_mode else intake_service
+    result, emergency_numbers, observability = await service.process(
         payload.message,
         None if payload.reset else payload.request,
         reset=payload.reset,
@@ -195,6 +244,8 @@ def match(payload: MatchRequest) -> dict[str, object]:
         load_practitioners(),
         coordinates,
     )
+    for result in results:
+        result.available_slots = available_appointment_slots(result.praticien)
     is_complete = not payload.request.missing_fields
     chat_message = None
     if is_complete and not results:
@@ -231,6 +282,9 @@ def request_booking(payload: BookingCreateRequest) -> dict[str, object]:
     )
     if practitioner is None:
         raise HTTPException(status_code=404, detail="Practitioner not found")
+    offered_slots = available_appointment_slots(practitioner)
+    if payload.slot_start not in {slot.starts_at for slot in offered_slots}:
+        raise HTTPException(status_code=409, detail="Appointment slot is no longer available")
     cities = load_cities()
     coordinates = (38.7223, -9.1393)
     if request.location in cities:
@@ -243,13 +297,14 @@ def request_booking(payload: BookingCreateRequest) -> dict[str, object]:
     )
     if not any(item.praticien.id == practitioner.id for item in ranked):
         raise HTTPException(status_code=409, detail="Practitioner is not a match")
-    booking = create_booking(practitioner)
+    booking = create_booking(practitioner, payload.slot_start)
     return {
         "id": booking.id,
         "status": booking.status,
         "sla_minutes": 10,
         "payment_due": False,
         "practitioner": booking.practitioner,
+        "slot_start": booking.slot_start,
     }
 
 

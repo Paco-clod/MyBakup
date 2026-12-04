@@ -14,6 +14,7 @@ const sendButton = document.querySelector("#send-btn");
 const resetButton = document.querySelector("#reset-button");
 const languageSelect = document.querySelector("#language-select");
 const dictationButton = document.querySelector("#voice-btn");
+const ecoToggle = document.querySelector("#eco-toggle");
 
 let currentRequest = {};
 let busy = false;
@@ -32,6 +33,7 @@ let currentBooking = null;
 let currentBookingIndex = -1;
 let bookingCreationPending = false;
 let bookingPending = false;
+let ecoMode = false;
 
 const speechLocaleByLanguage = {
   fr: "fr-FR",
@@ -92,6 +94,7 @@ function applyLocale(nextLocale, syncSelector = true) {
     if (typeof value === "string") element.setAttribute("aria-label", value);
   });
   input.placeholder = copy.placeholder;
+  ecoToggle.setAttribute("aria-label", copy.ecoToggleAria);
   dictationButton.title = copy.voiceStart;
   dictationButton.setAttribute("aria-label", isDictating ? copy.voiceStop : copy.voiceStart);
   sendButton.title = copy.send;
@@ -444,6 +447,16 @@ function renderResults(data) {
         </div>
       `;
     }).join("");
+    const appointmentSlots = (match.available_slots || []).map((slot) => {
+      const start = new Date(slot.starts_at);
+      const label = new Intl.DateTimeFormat(locale, {
+        weekday: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: slot.timezone,
+      }).format(start);
+      return `<button type="button" class="slot-choice" data-match-index="${index}" data-slot-start="${escapeHtml(slot.starts_at)}">${escapeHtml(label)}</button>`;
+    }).join("");
 
     return `
       <article class="practitioner-card">
@@ -469,6 +482,10 @@ function renderResults(data) {
         </div>
         <div class="criteria" aria-label="${escapeHtml(copy.scoreDetails)}">${criteria}</div>
         <p class="explanation">${escapeHtml(copy.matchExplanation)}</p>
+        <div class="appointment-slots">
+          <span class="slot-caption">${escapeHtml(copy.slotCaption)}</span>
+          ${appointmentSlots}
+        </div>
         <button type="button" class="select-practitioner" data-match-index="${index}">
           ${escapeHtml(copy.selectPractitioner)}
         </button>
@@ -476,9 +493,11 @@ function renderResults(data) {
     `;
   }).join("");
 
-  results.querySelectorAll(".select-practitioner").forEach((button) => {
+  results.querySelectorAll(".select-practitioner, .slot-choice").forEach((button) => {
     button.addEventListener("click", () => {
-      void startBooking(Number(button.dataset.matchIndex));
+      const match = activeMatches[Number(button.dataset.matchIndex)];
+      const slotStart = button.dataset.slotStart || match?.available_slots?.[0]?.starts_at;
+      void startBooking(Number(button.dataset.matchIndex), slotStart);
     });
   });
 }
@@ -507,12 +526,46 @@ function renderBookingPending() {
   `;
 }
 
+function translatedMotive(motive, targetLanguage) {
+  const normalized = normalizeLanguage(motive);
+  const categories = [
+    [/dent|tooth|diente|zahn|dente/, "dental"],
+    [/fever|fievre|fiebre|febbre|febre|fieber|حمى/, "fever"],
+    [/sore throat|mal a la garganta|mal di gola|dor de garganta|halsschmerzen|mal a la gorge|angine/, "throat"],
+    [/pain|douleur|dolor|schmerz|dolore|dor|ألم/, "pain"],
+    [/general|medecin|doctor|medico|arzt|طبيب/, "general"],
+  ];
+  const category = categories.find(([pattern]) => pattern.test(normalized))?.[1];
+  const translations = {
+    fr: { fever: "Fièvre", dental: "Douleur dentaire", throat: "Mal à la gorge", pain: "Douleur", general: "Consultation de médecine générale" },
+    en: { fever: "Fever", dental: "Dental pain", throat: "Sore throat", pain: "Pain", general: "General medical consultation" },
+    es: { fever: "Fiebre", dental: "Dolor dental", throat: "Dolor de garganta", pain: "Dolor", general: "Consulta de medicina general" },
+    it: { fever: "Febbre", dental: "Dolore dentale", throat: "Mal di gola", pain: "Dolore", general: "Visita di medicina generale" },
+    pt: { fever: "Febre", dental: "Dor dentária", throat: "Dor de garganta", pain: "Dor", general: "Consulta de medicina geral" },
+    de: { fever: "Fieber", dental: "Zahnschmerzen", throat: "Halsschmerzen", pain: "Schmerzen", general: "Allgemeinmedizinische Sprechstunde" },
+    ar: { fever: "حمى", dental: "ألم الأسنان", throat: "التهاب الحلق", pain: "ألم", general: "استشارة طب عام" },
+  };
+  return category ? translations[targetLanguage]?.[category] || motive : motive;
+}
+
 function renderBookingAccepted() {
+  const practitionerLanguage =
+    emergencyLanguageByCountry[currentBooking.practitioner.country]
+    || languageCode(currentBooking.practitioner.languages?.[0])
+    || "en";
+  const motive = currentRequest.motive || currentRequest.specialty || "";
   bookingTracking.hidden = false;
   bookingTracking.innerHTML = `
     <h4>${escapeHtml(copy.bookingAcceptedTitle)}</h4>
     <p>${escapeHtml(copy.bookingAcceptedDetail)}</p>
+    <div class="liaison-card">
+      <strong>${escapeHtml(copy.liaisonTitle)}</strong>
+      <p><strong>${escapeHtml(copy.liaisonOriginal)}:</strong> ${escapeHtml(motive)}</p>
+      <p><strong>${escapeHtml(copy.liaisonMotive)}:</strong> ${escapeHtml(translatedMotive(motive, practitionerLanguage))}</p>
+      <p>${escapeHtml(copy.liaisonDisclaimer)}</p>
+    </div>
     <div class="booking-actions">
+      <button type="button" data-booking-action="calendar">${escapeHtml(copy.addCalendar)}</button>
       <button type="button" data-booking-action="payment">${escapeHtml(copy.bookingPayment)}</button>
       <button type="button" data-booking-action="insurance">${escapeHtml(copy.bookingInsurance)}</button>
     </div>
@@ -520,10 +573,49 @@ function renderBookingAccepted() {
   `;
 }
 
-async function startBooking(index) {
+function escapeCalendarText(value) {
+  return String(value ?? "")
+    .replace(/\\/g, "\\\\")
+    .replace(/\n/g, "\\n")
+    .replace(/,/g, "\\,")
+    .replace(/;/g, "\\;");
+}
+
+function downloadCalendarEvent() {
+  if (!currentBooking?.slotStart || currentBooking.status !== "accepted") return;
+  const start = new Date(currentBooking.slotStart);
+  const end = new Date(start.getTime() + 60 * 60 * 1000);
+  const toUtc = (date) => date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+  const practitioner = currentBooking.practitioner;
+  const event = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//MyBakup//Appointment//EN",
+    "BEGIN:VEVENT",
+    `UID:${crypto.randomUUID()}@mybakup`,
+    `DTSTAMP:${toUtc(new Date())}`,
+    `DTSTART:${toUtc(start)}`,
+    `DTEND:${toUtc(end)}`,
+    `SUMMARY:${escapeCalendarText(`MyBakup — ${practitioner.name} — ${practitioner.specialty}`)}`,
+    `LOCATION:${escapeCalendarText(`${practitioner.address}, ${practitioner.city}`)}`,
+    `DESCRIPTION:${escapeCalendarText(currentRequest.motive || currentRequest.specialty || "")}`,
+    "END:VEVENT",
+    "END:VCALENDAR",
+    "",
+  ].join("\r\n");
+  const url = URL.createObjectURL(new Blob([event], { type: "text/calendar;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "mybakup-rendez-vous.ics";
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function startBooking(index, slotStart) {
   const match = activeMatches[index];
   if (
     !match
+    || !slotStart
     || securityBlocked
     || bookingCreationPending
     || currentBooking?.status === "pending"
@@ -543,12 +635,14 @@ async function startBooking(index) {
     const data = await postJson("/api/bookings", {
       practitioner_id: match.praticien.id,
       request: currentRequest,
+      slot_start: slotStart,
     });
     currentBooking = {
       id: data.id,
       status: data.status,
       escalated: false,
       practitioner: data.practitioner,
+      slotStart: data.slot_start,
     };
     renderBookingPending();
     addMessage(
@@ -630,7 +724,10 @@ async function respondToCurrentBooking(decision) {
     const nextIndex = currentBookingIndex + 1;
     if (nextIndex < activeMatches.length) {
       addMessage(copy.bookingNext, "bot");
-      await startBooking(nextIndex);
+      await startBooking(
+        nextIndex,
+        activeMatches[nextIndex].available_slots?.[0]?.starts_at,
+      );
       return;
     }
     bookingTracking.innerHTML = `
@@ -678,6 +775,7 @@ bookingTracking.addEventListener("click", (event) => {
     if (notice) notice.hidden = false;
   }
   if (button.dataset.bookingAction === "insurance") prepareInsuranceSummary();
+  if (button.dataset.bookingAction === "calendar") downloadCalendarEvent();
 });
 
 async function runMatch() {
@@ -714,6 +812,7 @@ async function submitGpsResult(gpsVerified, coords = null, showBlockedMessage = 
       request: currentRequest,
       gps_verified: gpsVerified,
       coords,
+      eco_mode: ecoMode,
     });
     applyDetectedLanguage(data);
     currentRequest = data.intake;
@@ -845,6 +944,7 @@ async function submitMessage(text) {
       message: submittedText,
       request: currentRequest,
       reset: false,
+      eco_mode: ecoMode,
     });
     applyDetectedLanguage(data);
     currentRequest = data.intake;
@@ -974,6 +1074,20 @@ quickReplies.addEventListener("click", (event) => {
 });
 
 resetButton.addEventListener("click", resetAll);
+
+document.querySelector(".quick-starts").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-quick-start]");
+  if (!button || busy) return;
+  const prompt = copy.quickStartPrompts[button.dataset.quickStart];
+  if (prompt) void submitMessage(prompt);
+});
+
+ecoToggle.addEventListener("click", () => {
+  ecoMode = !ecoMode;
+  document.body.classList.toggle("eco-mode", ecoMode);
+  ecoToggle.setAttribute("aria-pressed", String(ecoMode));
+  addMessage(ecoMode ? copy.ecoEnabled : copy.ecoDisabled, "bot");
+});
 
 dictationButton.addEventListener("pointerdown", (event) => {
   if (event.button !== undefined && event.button !== 0) return;
