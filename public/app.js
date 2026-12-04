@@ -4,6 +4,7 @@ const API_BASE = "http://127.0.0.1:8000";
 const messages = document.querySelector("#chat-messages");
 const results = document.querySelector("#results");
 const emergencyBanner = document.querySelector("#emergency");
+const bookingTracking = document.querySelector("#booking-tracking");
 const expandedBanner = document.querySelector("#expanded");
 const quickReplies = document.querySelector("#quick-replies");
 const resultCount = document.querySelector("#result-count");
@@ -25,6 +26,12 @@ let resultsMode = "placeholder";
 let pressTimer = null;
 let longPressStarted = false;
 let ignoreNextVoiceClick = false;
+let gpsAttemptCount = 0;
+let activeMatches = [];
+let currentBooking = null;
+let currentBookingIndex = -1;
+let bookingCreationPending = false;
+let bookingPending = false;
 
 const speechLocaleByLanguage = {
   fr: "fr-FR",
@@ -34,6 +41,26 @@ const speechLocaleByLanguage = {
   pt: "pt-PT",
   de: "de-DE",
   ar: "ar-SA",
+};
+
+const emergencyLanguageByCountry = {
+  France: "fr",
+  Portugal: "pt",
+  Espagne: "es",
+  Italie: "it",
+  Allemagne: "de",
+  "Royaume-Uni": "en",
+  Qatar: "ar",
+};
+
+const bookingCallScripts = {
+  fr: "Bonjour Docteur {name}, vous avez une demande de consultation urgente sur MyBakup pour un patient à {city}. Merci d'accepter ou de décliner votre disponibilité dès maintenant.",
+  en: "Hello Dr. {name}, you have an urgent consultation request on MyBakup for a patient in {city}. Please accept or decline your availability now.",
+  es: "Hola, doctor o doctora {name}. Tiene una solicitud urgente de consulta en MyBakup para un paciente en {city}. Por favor, confirme o rechace su disponibilidad ahora.",
+  it: "Buongiorno dottor o dottoressa {name}, ha ricevuto una richiesta urgente di consulto su MyBakup per un paziente a {city}. La preghiamo di confermare o rifiutare la disponibilità.",
+  pt: "Olá, doutor ou doutora {name}. Tem um pedido urgente de consulta no MyBakup para um paciente em {city}. Por favor, confirme ou recuse a sua disponibilidade agora.",
+  de: "Guten Tag, Herr oder Frau Dr. {name}. Sie haben eine dringende Terminanfrage über MyBakup für einen Patienten in {city}. Bitte bestätigen oder lehnen Sie Ihre Verfügbarkeit jetzt ab.",
+  ar: "مرحبًا دكتور {name}، لديك طلب استشارة عاجل عبر MyBakup لمريض في {city}. يُرجى تأكيد التوفر أو رفضه الآن.",
 };
 
 const languageAliases = {
@@ -138,15 +165,22 @@ async function postJson(path, body) {
 
 function setBusy(isBusy, label) {
   busy = isBusy;
-  sendButton.disabled = isBusy;
-  input.disabled = isBusy;
+  sendButton.disabled = isBusy || bookingPending;
+  input.disabled = isBusy || bookingPending;
   resetButton.disabled = isBusy;
-  dictationButton.disabled = isBusy;
+  dictationButton.disabled = isBusy || bookingPending;
   if (isBusy) {
     resultsMode = "loading";
     results.className = "results-state";
     results.innerHTML = `<span class="loading">${escapeHtml(label)}</span>`;
   }
+}
+
+function setBookingPending(isPending) {
+  bookingPending = isPending;
+  sendButton.disabled = busy || bookingPending;
+  input.disabled = busy || bookingPending;
+  dictationButton.disabled = busy || bookingPending;
 }
 
 function showQuickReplies(labels) {
@@ -166,7 +200,22 @@ function hideQuickReplies() {
   quickReplies.innerHTML = "";
 }
 
-function renderNoPractitioners(message, preserveQuickReplies = false) {
+function teleconsultFallbackHtml() {
+  const pharmacyUrl = "https://www.google.com/maps/search/pharmacy+near+me";
+  return `
+    <article class="teleconsult-card">
+      <h3>${escapeHtml(copy.fallbackTitle)}</h3>
+      <p>${escapeHtml(copy.fallbackBody)}</p>
+      <a href="${pharmacyUrl}" target="_blank" rel="noopener noreferrer">${escapeHtml(copy.findPharmacy)}</a>
+    </article>
+  `;
+}
+
+function renderNoPractitioners(
+  message,
+  preserveQuickReplies = false,
+  offerTeleconsult = true,
+) {
   resultsMode = "message";
   if (!preserveQuickReplies) hideQuickReplies();
   emergencyBanner.hidden = true;
@@ -174,7 +223,26 @@ function renderNoPractitioners(message, preserveQuickReplies = false) {
   resultCount.hidden = true;
   results.hidden = false;
   results.className = "results-state";
-  results.textContent = message || copy.gpsBlocked;
+  results.innerHTML = `${escapeHtml(message || copy.gpsBlocked)}${
+    offerTeleconsult ? teleconsultFallbackHtml() : ""
+  }`;
+}
+
+function renderGpsWaiting() {
+  resultsMode = "message";
+  results.hidden = false;
+  results.className = "results-state";
+  results.textContent = copy.gpsWaiting;
+}
+
+function renderGpsRetry() {
+  resultsMode = "message";
+  results.hidden = false;
+  results.className = "results-state";
+  results.innerHTML = `
+    ${escapeHtml(copy.gpsRetryOffer)}
+    <br><button type="button" class="gps-retry-btn" data-gps-retry>${escapeHtml(copy.gpsRetry)}</button>
+  `;
 }
 
 function stopDictation() {
@@ -252,11 +320,23 @@ function startDictation() {
 function resetInterface() {
   currentRequest = {};
   securityBlocked = false;
+  gpsAttemptCount = 0;
+  activeMatches = [];
+  currentBooking = null;
+  currentBookingIndex = -1;
+  bookingCreationPending = false;
+  setBookingPending(false);
   stopDictation();
   messages.innerHTML = "";
   addMessage(copy.initialMessage, "bot");
   emergencyBanner.hidden = true;
   emergencyBanner.innerHTML = "";
+  bookingTracking.hidden = true;
+  bookingTracking.innerHTML = "";
+  document.querySelectorAll(".journey li").forEach((step) => {
+    step.classList.remove("is-current");
+    step.removeAttribute("aria-current");
+  });
   expandedBanner.hidden = true;
   resultCount.hidden = true;
   hideQuickReplies();
@@ -285,10 +365,23 @@ async function resetAll() {
 function renderEmergency(numbers) {
   resultsMode = "message";
   emergencyBanner.hidden = false;
+  const emergencyLanguage =
+    emergencyLanguageByCountry[currentRequest.country] || locale;
+  const localEmergencyCopy = texts[emergencyLanguage] || copy;
+  const callLinks = numbers.map((number) => {
+    const dialNumber = String(number).replace(/[^\d+]/g, "");
+    const label = copy.emergencyCall.replace("{number}", number);
+    return `<a class="emergency-call-btn" href="tel:${escapeHtml(dialNumber)}">${escapeHtml(label)}</a>`;
+  }).join("");
   emergencyBanner.innerHTML = `
     <strong>${escapeHtml(copy.emergencyTitle)}</strong>
     ${escapeHtml(copy.emergencyInstruction)}
     ${numbers.length ? `<br><strong>${escapeHtml(copy.emergencyNumbers)} ${numbers.map(escapeHtml).join(", ")}</strong>` : ""}
+    ${callLinks}
+    <div class="emergency-phrase">
+      <strong>${escapeHtml(copy.emergencyPhraseTitle)}</strong>
+      <p lang="${escapeHtml(emergencyLanguage)}" dir="${emergencyLanguage === "ar" ? "rtl" : "ltr"}">${escapeHtml(localEmergencyCopy.emergencyPhrase)}</p>
+    </div>
     <br><button type="button" class="cancel-alert">${escapeHtml(copy.cancelAlert)}</button>
   `;
   expandedBanner.hidden = true;
@@ -309,16 +402,17 @@ function renderResults(data) {
   if (!data.results?.length) {
     resultCount.hidden = true;
     results.className = "results-state";
-    results.textContent = copy.noResults;
+    results.innerHTML = `${escapeHtml(data.chat_message || copy.noResults)}${teleconsultFallbackHtml()}`;
     return;
   }
 
+  activeMatches = data.results;
   resultCount.hidden = false;
   resultCount.textContent = `${data.results.length} ${
     data.results.length === 1 ? copy.resultCount : copy.resultsCount
   }`;
   results.className = "";
-  results.innerHTML = data.results.map((match) => {
+  results.innerHTML = data.results.map((match, index) => {
     const practitioner = match.praticien;
     const requestedLanguage =
       currentRequest.language || currentRequest.preferred_language
@@ -375,7 +469,7 @@ function renderResults(data) {
         </div>
         <div class="criteria" aria-label="${escapeHtml(copy.scoreDetails)}">${criteria}</div>
         <p class="explanation">${escapeHtml(copy.matchExplanation)}</p>
-        <button type="button" class="select-practitioner" data-practitioner="${escapeHtml(practitioner.name)}">
+        <button type="button" class="select-practitioner" data-match-index="${index}">
           ${escapeHtml(copy.selectPractitioner)}
         </button>
       </article>
@@ -384,12 +478,207 @@ function renderResults(data) {
 
   results.querySelectorAll(".select-practitioner").forEach((button) => {
     button.addEventListener("click", () => {
-      addMessage(`${copy.selectedPrefix}${button.dataset.practitioner}`, "bot");
-      button.textContent = copy.selected;
-      button.disabled = true;
+      void startBooking(Number(button.dataset.matchIndex));
     });
   });
 }
+
+function markConfirmationStep() {
+  document.querySelectorAll(".journey li").forEach((step, index) => {
+    const active = index === 3;
+    step.classList.toggle("is-current", active);
+    if (active) step.setAttribute("aria-current", "step");
+    else step.removeAttribute("aria-current");
+  });
+}
+
+function renderBookingPending() {
+  const name = currentBooking.practitioner.name;
+  bookingTracking.hidden = false;
+  bookingTracking.innerHTML = `
+    <h4>${escapeHtml(copy.bookingPendingTitle.replace("{name}", name))}</h4>
+    <p>${escapeHtml(copy.bookingPendingDetail)}</p>
+    ${currentBooking.escalated ? `<p data-booking-notice>${escapeHtml(copy.bookingEscalated)}</p>` : ""}
+    <div class="booking-actions">
+      ${currentBooking.escalated ? "" : `<button type="button" data-booking-action="escalate">${escapeHtml(copy.bookingEscalate)}</button>`}
+      <button type="button" data-booking-action="accept">${escapeHtml(copy.bookingAccept)}</button>
+      <button type="button" data-booking-action="decline">${escapeHtml(copy.bookingDecline)}</button>
+    </div>
+  `;
+}
+
+function renderBookingAccepted() {
+  bookingTracking.hidden = false;
+  bookingTracking.innerHTML = `
+    <h4>${escapeHtml(copy.bookingAcceptedTitle)}</h4>
+    <p>${escapeHtml(copy.bookingAcceptedDetail)}</p>
+    <div class="booking-actions">
+      <button type="button" data-booking-action="payment">${escapeHtml(copy.bookingPayment)}</button>
+      <button type="button" data-booking-action="insurance">${escapeHtml(copy.bookingInsurance)}</button>
+    </div>
+    <p class="booking-payment-notice" data-payment-notice hidden>${escapeHtml(copy.bookingPaymentNotice)}</p>
+  `;
+}
+
+async function startBooking(index) {
+  const match = activeMatches[index];
+  if (
+    !match
+    || securityBlocked
+    || bookingCreationPending
+    || currentBooking?.status === "pending"
+    || currentBooking?.status === "accepted"
+  ) return;
+  bookingCreationPending = true;
+  setBookingPending(true);
+  currentBookingIndex = index;
+  currentBooking = null;
+  results.querySelectorAll(".select-practitioner").forEach((button) => {
+    button.disabled = true;
+  });
+  markConfirmationStep();
+  bookingTracking.hidden = false;
+  bookingTracking.textContent = copy.loadingIntake;
+  try {
+    const data = await postJson("/api/bookings", {
+      practitioner_id: match.praticien.id,
+      request: currentRequest,
+    });
+    currentBooking = {
+      id: data.id,
+      status: data.status,
+      escalated: false,
+      practitioner: data.practitioner,
+    };
+    renderBookingPending();
+    addMessage(
+      copy.bookingPendingTitle.replace("{name}", data.practitioner.name),
+      "bot",
+    );
+  } catch {
+    bookingTracking.textContent = copy.bookingError;
+    setBookingPending(false);
+    results.querySelectorAll(".select-practitioner").forEach((button) => {
+      button.disabled = false;
+    });
+  } finally {
+    bookingCreationPending = false;
+  }
+}
+
+function speakEscalation(voiceLanguage) {
+  const code = languageCode(voiceLanguage) || "en";
+  const phrase = (bookingCallScripts[code] || bookingCallScripts.en)
+    .replaceAll("{name}", currentBooking.practitioner.name)
+    .replaceAll("{city}", currentRequest.location || "");
+  const notice = bookingTracking.querySelector("[data-booking-notice]");
+  if (!("speechSynthesis" in window) || !window.SpeechSynthesisUtterance) {
+    if (notice) notice.textContent = copy.bookingVoiceUnsupported;
+    return;
+  }
+  const utterance = new window.SpeechSynthesisUtterance(phrase);
+  utterance.lang = speechLocaleByLanguage[code] || "en-US";
+  utterance.onerror = () => {
+    if (notice) notice.textContent = copy.bookingVoiceUnsupported;
+  };
+  try {
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+  } catch {
+    if (notice) notice.textContent = copy.bookingVoiceUnsupported;
+  }
+  if (notice) notice.textContent = copy.bookingEscalated;
+}
+
+async function escalateCurrentBooking() {
+  if (!currentBooking) return;
+  const buttons = bookingTracking.querySelectorAll("button");
+  buttons.forEach((button) => { button.disabled = true; });
+  try {
+    const data = await postJson(
+      `/api/bookings/${encodeURIComponent(currentBooking.id)}/escalate`,
+      {},
+    );
+    currentBooking.escalated = data.escalated;
+    renderBookingPending();
+    speakEscalation(data.voice_language);
+  } catch {
+    renderBookingPending();
+    const notice = document.createElement("p");
+    notice.textContent = copy.bookingError;
+    bookingTracking.appendChild(notice);
+  }
+}
+
+async function respondToCurrentBooking(decision) {
+  if (!currentBooking) return;
+  bookingTracking.querySelectorAll("button").forEach((button) => { button.disabled = true; });
+  try {
+    const data = await postJson(
+      `/api/bookings/${encodeURIComponent(currentBooking.id)}/response`,
+      { decision },
+    );
+    currentBooking.status = data.status;
+    if (data.status === "accepted") {
+      renderBookingAccepted();
+      setBookingPending(false);
+      addMessage(copy.bookingAcceptedTitle, "bot");
+      return;
+    }
+
+    addMessage(copy.bookingDeclined, "bot");
+    const nextIndex = currentBookingIndex + 1;
+    if (nextIndex < activeMatches.length) {
+      addMessage(copy.bookingNext, "bot");
+      await startBooking(nextIndex);
+      return;
+    }
+    bookingTracking.innerHTML = `
+      <h4>${escapeHtml(copy.bookingFallback)}</h4>
+      ${teleconsultFallbackHtml()}
+    `;
+    bookingTracking.hidden = false;
+    results.innerHTML = teleconsultFallbackHtml();
+    setBookingPending(false);
+  } catch {
+    renderBookingPending();
+    const notice = document.createElement("p");
+    notice.textContent = copy.bookingError;
+    bookingTracking.appendChild(notice);
+  }
+}
+
+function prepareInsuranceSummary() {
+  if (!currentBooking || currentBooking.status !== "accepted") return;
+  const content = [
+    copy.bookingInsurance,
+    copy.bookingAcceptedTitle,
+    `${currentBooking.practitioner.name} — ${currentRequest.location || ""}`,
+    new Date().toLocaleString(locale),
+    "",
+    copy.bookingInsuranceDisclaimer,
+    copy.bookingPaymentNotice,
+  ].join("\n");
+  const url = URL.createObjectURL(new Blob([content], { type: "text/plain;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "mybakup-recapitulatif-mutuelle.txt";
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+bookingTracking.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-booking-action]");
+  if (!button) return;
+  if (button.dataset.bookingAction === "escalate") void escalateCurrentBooking();
+  if (button.dataset.bookingAction === "accept") void respondToCurrentBooking("accepted");
+  if (button.dataset.bookingAction === "decline") void respondToCurrentBooking("declined");
+  if (button.dataset.bookingAction === "payment") {
+    const notice = bookingTracking.querySelector("[data-payment-notice]");
+    if (notice) notice.hidden = false;
+  }
+  if (button.dataset.bookingAction === "insurance") prepareInsuranceSummary();
+});
 
 async function runMatch() {
   setBusy(true, copy.loadingMatch);
@@ -397,6 +686,9 @@ async function runMatch() {
     const data = await postJson("/api/match", { request: currentRequest });
     if (data.emergency) {
       renderEmergency(data.emergency_numbers || []);
+    } else if (data.status === "security_blocked") {
+      securityBlocked = true;
+      renderNoPractitioners(data.chat_message || copy.gpsBlocked, false, false);
     } else {
       renderResults(data);
       if (data.chat_message) {
@@ -429,7 +721,12 @@ async function submitGpsResult(gpsVerified, coords = null, showBlockedMessage = 
     if (data.status === "security_blocked") {
       securityBlocked = true;
       if (showBlockedMessage) addMessage(data.chat_message, "bot");
-      renderNoPractitioners(data.results_status_message);
+      renderNoPractitioners(data.results_status_message, false, false);
+      return;
+    }
+
+    if (data.status === "destination_unavailable") {
+      renderNoPractitioners(data.chat_message);
       return;
     }
 
@@ -440,25 +737,33 @@ async function submitGpsResult(gpsVerified, coords = null, showBlockedMessage = 
   } catch {
     if (!gpsVerified) {
       securityBlocked = true;
-      renderNoPractitioners(
-        copy.gpsBlocked,
-      );
+      renderNoPractitioners(copy.gpsBlocked, false, false);
     } else {
-      addMessage(copy.unavailable, "bot");
-      results.hidden = false;
-      results.className = "results-state";
-      results.textContent = copy.unavailable;
+      currentRequest = {
+        ...currentRequest,
+        status: "security_blocked",
+        security_blocked: true,
+        gps_verified: false,
+      };
+      showGpsBlockedMessage(copy.gpsError);
     }
   } finally {
     setBusy(false, "");
   }
 }
 
+results.addEventListener("click", (event) => {
+  if (!event.target.closest("[data-gps-retry]")) return;
+  triggerNativeGps();
+});
+
 function triggerNativeGps() {
   if (!navigator.geolocation) {
     rejectGps(copy.gpsUnsupported);
     return;
   }
+  gpsAttemptCount += 1;
+  renderGpsWaiting();
   try {
     navigator.geolocation.getCurrentPosition(
       (position) => {
@@ -473,13 +778,15 @@ function triggerNativeGps() {
           2: copy.gpsUnavailable,
           3: copy.gpsTimeout,
         };
-        rejectGps(
-          errorMessages[error.code] || copy.gpsError,
-        );
+        if (error.code === 3 && gpsAttemptCount === 1) {
+          renderGpsRetry();
+          return;
+        }
+        rejectGps(errorMessages[error.code] || copy.gpsError);
       },
       {
         enableHighAccuracy: true,
-        timeout: 8000,
+        timeout: 35000,
       },
     );
   } catch {
@@ -495,12 +802,23 @@ function rejectGps(reason) {
 function showGpsBlockedMessage(reason = "") {
   securityBlocked = true;
   addMessage(`${reason ? `${reason} ` : ""}${copy.gpsBlocked}`, "bot");
-  renderNoPractitioners(copy.gpsBlocked);
+  renderNoPractitioners(copy.gpsBlocked, false, false);
 }
 
 async function submitMessage(text) {
   if (!text.trim() || busy) return;
   const submittedText = text.trim();
+  if (currentBooking && currentBooking.status !== "pending") {
+    currentBooking = null;
+    currentBookingIndex = -1;
+    bookingTracking.hidden = true;
+    bookingTracking.innerHTML = "";
+    document.querySelectorAll(".journey li").forEach((step) => {
+      step.classList.remove("is-current");
+      step.removeAttribute("aria-current");
+    });
+  }
+  activeMatches = [];
   input.value = "";
   stopDictation();
   if (securityBlocked) {
@@ -537,7 +855,7 @@ async function submitMessage(text) {
 
     if (data.status === "security_blocked") {
       securityBlocked = true;
-      renderNoPractitioners(data.results_status_message);
+      renderNoPractitioners(data.results_status_message, false, false);
       return;
     }
 
@@ -554,10 +872,12 @@ async function submitMessage(text) {
 
     if (data.action === "trigger_native_gps") {
       hideQuickReplies();
+      gpsAttemptCount = 0;
       triggerNativeGps();
       return;
     }
     if (typedNoForPendingSwitch) {
+      gpsAttemptCount = 0;
       triggerNativeGps();
       return;
     }
@@ -571,6 +891,7 @@ async function submitMessage(text) {
           ? data.results_status_message
           : data.chat_message,
         data.status === "pending_context_switch",
+        false,
       );
       return;
     }

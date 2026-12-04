@@ -241,6 +241,10 @@ a { color: inherit; }
   color: var(--primary);
   font-size: 12px;
 }
+.journey li.is-current {
+  border-color: #F7B18F;
+  background: #FFF8F4;
+}
 
 .assistant-grid {
   display: grid;
@@ -261,7 +265,7 @@ a { color: inherit; }
 .chat-card {
   height: min(520px, calc(100vh - 210px));
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
   overflow: hidden;
 }
 
@@ -525,6 +529,64 @@ a { color: inherit; }
   font-weight: 700;
   cursor: pointer;
 }
+.emergency-call-btn {
+  min-height: 40px;
+  margin: 10px 8px 0 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--emergency);
+  color: #FFFFFF;
+  padding: 0 14px;
+  font-weight: 800;
+  text-decoration: none;
+}
+.emergency-phrase {
+  margin-top: 12px;
+  border-radius: 10px;
+  background: #FFFFFF;
+  padding: 10px;
+}
+.emergency-phrase p { margin: 6px 0 0; font-weight: 600; }
+
+.booking-tracking {
+  margin: 12px 16px 0;
+  border: 1px solid #B9D7F2;
+  border-radius: 14px;
+  background: #F4F9FF;
+  padding: 14px;
+  color: #203B55;
+}
+.booking-tracking h4 { margin: 0 0 8px; color: var(--navy); font-size: 15px; }
+.booking-tracking p { margin: 6px 0; line-height: 1.5; font-size: 13px; }
+.booking-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.booking-actions button,
+.gps-retry-btn {
+  min-height: 40px;
+  border: 1px solid #B8C9D8;
+  border-radius: 9px;
+  background: #FFFFFF;
+  color: #203B55;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.booking-actions button:first-child { border-color: var(--primary); background: var(--primary); color: #FFFFFF; }
+.booking-payment-notice { border-left: 3px solid var(--primary); padding-left: 10px; }
+.teleconsult-card {
+  margin: 12px 16px;
+  border: 1px solid #B9D7F2;
+  border-radius: 14px;
+  background: #F4F9FF;
+  padding: 14px;
+  color: #203B55;
+}
+.teleconsult-card h3 { margin: 0 0 6px; font-size: 15px; }
+.teleconsult-card p { margin: 6px 0 12px; color: var(--muted); line-height: 1.45; font-size: 13px; }
+.teleconsult-card a { color: #145A8D; font-weight: 700; }
 
 .expanded-note {
   margin: 12px 16px 0;
@@ -615,6 +677,13 @@ a { color: inherit; }
 .loading::before { content: ""; width: 14px; height: 14px; border: 2px solid #CCD3D8; border-top-color: var(--primary); border-radius: 50%; animation: spin .8s linear infinite; }
 
 .disclaimer { margin: 18px 0 0; color: var(--muted); text-align: center; font-size: 12px; }
+.privacy-notice {
+  margin: 2px 0 0;
+  color: var(--muted);
+  text-align: center;
+  font-size: 10px;
+  line-height: 1.4;
+}
 
 .site-footer { background: var(--footer); color: #FFFFFF; }
 .footer-grid {

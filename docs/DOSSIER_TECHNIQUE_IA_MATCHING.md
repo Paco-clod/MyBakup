@@ -70,13 +70,49 @@ aucun praticien à l'UI et ne produit aucun diagnostic. L'évaluation courante e
 effectuée sur le message courant ; elle n'est pas verrouillée par une alerte ancienne.
 Un payload avec `"reset": true` ou `POST /api/reset` remet le contexte à zéro.
 
-La gouvernance de session surveille aussi les changements brutaux de destination.
-Lorsque une recherche Lisbonne est remplacée par une demande Qatar ou Madrid,
-une relation explicitement tierce autorise le basculement. Sinon, le backend demande
-si la nouvelle recherche concerne un proche puis propose uniquement les réponses
-« Oui » ou « Non ». Une réponse négative déclenche la géolocalisation native du
-navigateur. La recherche n'est débloquée qu'après `gps_verified=true` ; une erreur
-GPS entraîne `status=security_blocked`, aucun praticien et un message explicite.
+La gouvernance de session vérifie les changements brutaux de destination avant le
+contrôle de couverture. Une recherche Lisbonne remplacée par une demande Qatar,
+Doha ou Madrid demande donc d'abord si la requête concerne un proche sur place.
+Une réponse négative déclenche la géolocalisation native du navigateur, avec un
+délai de 35 secondes et une seule possibilité de réessai après expiration. Un refus
+explicite, une position indisponible ou des coordonnées absentes/invalides ou à
+plus de 250 km du centre de la destination déclenchent immédiatement
+`security_blocked`, vident les praticiens et verrouillent la session jusqu'à
+« Nouvelle demande ». Le fuseau déclaré par le navigateur n'est pas utilisé comme
+preuve : un fuseau différent ne bloque pas une position GPS concordante.
+
+Ce contrôle est une heuristique de cohérence géographique, pas un détecteur de VPN.
+Le navigateur peut fournir des coordonnées imprécises ou falsifiées; une vérification
+anti-VPN fiable nécessiterait un service de réputation réseau côté serveur, une
+géolocalisation IP avec consentement et une validation légale et sécurité. Le
+prototype ne prétend donc pas identifier un VPN.
+
+### Confirmation du praticien, SLA et paiement
+
+Le parcours métier cible est **demande → confirmation du praticien → paiement**.
+Le clic « Sélectionner ce praticien » crée seulement une demande de confirmation
+avec un SLA de réponse de 10 minutes. Aucun débit ni préautorisation bancaire
+n'intervient avant l'acceptation explicite du praticien. En cas de refus ou de
+dépassement du SLA, le parcours propose le praticien suivant, puis une alternative
+de téléconsultation, sans frais engagés.
+
+Les routes `POST /api/bookings`, `/api/bookings/{id}/escalate` et
+`/api/bookings/{id}/response` fournissent les états de démonstration. Le bouton
+« Simuler +10 min » déclenche l'état d'escalade et la Web Speech API prononce
+localement une consigne dans une langue déclarée par le praticien. Il s'agit d'une
+simulation audible dans le navigateur, pas d'un appel téléphonique ni d'une
+notification réellement transmise au médecin. Les réservations de démonstration
+sont conservées uniquement en mémoire et ne contiennent aucune donnée médicale du
+patient.
+
+Après acceptation, l'interface révèle le CTA de paiement et un récapitulatif
+préparatoire mutuelle. Aucun prestataire de paiement n'est configuré : le CTA
+n'effectue aucune transaction et le document généré n'est ni une facture ni une
+garantie de remboursement. La mise en production exige l'intégration d'un prestataire
+conforme, la gestion des autorisations éventuelles, des montants/devise et des reçus,
+ainsi que la validation du délai et du processus avec les praticiens. Le « plateau
+24/7 » et son délai affiché de moins de 15 minutes sont des éléments de démonstration
+à confirmer contractuellement avant toute promesse de service.
 
 Si aucun bénéficiaire ni aucune langue ne sont explicitement confirmés, l'AI Intake
 pose une question courte avant le matching. Les langues proposées sont Français,
@@ -208,13 +244,15 @@ fonctionnel supplémentaire reste donc à 0 €.
 
 La géolocalisation native n'est demandée qu'après une confirmation explicite négative
 concernant l'utilisation pour soi. Le navigateur fournit les coordonnées brutes au
-front-end, qui les transmet au backend avec `gps_verified=true` ou `false`. Les
-changements de pays non vérifiés sont bloqués. Cette mesure limite les erreurs de
-destination brusque, la publication accidentelle de professionnels d'une mauvaise
-zone et les conséquences liées à une confiance mal fondée dans une recommandation.
-Après un échec GPS, `security_blocked=true` verrouille toute la session côté backend
-et front-end. Aucun nouveau message n'est traité et `practitioners=[]` reste garanti
-jusqu'au clic sur « Nouvelle demande », seul moyen de réinitialiser ce verrou.
+front-end, qui les transmet au backend avec `gps_verified=true` ou `false`. L'appel
+attend au plus 35 secondes; un seul réessai est proposé après `TIMEOUT`, tandis qu'un
+refus explicite ou une incohérence avec le centre de la destination bloque la demande.
+Un fuseau horaire différent ne constitue pas à lui seul une incohérence. Après un
+refus ou une validation GPS incohérente, `security_blocked=true` verrouille toute la
+session côté backend et front-end. Aucun nouveau message n'est traité et
+`practitioners=[]` reste garanti jusqu'au clic sur « Nouvelle demande », seul moyen
+de réinitialiser ce verrou. Cette mesure réduit les erreurs de destination; elle ne
+détecte ni ne neutralise les VPN.
 
 ### MLOps, confidentialité et résilience
 

@@ -112,7 +112,7 @@ def test_destination_switch_pending_then_gps_success() -> None:
             "Validation GPS",
             pending,
             gps_verified=True,
-            gps_coords={"lat": 25.2854, "lon": 51.5310},
+            gps_coords={"lat": 40.4168, "lon": -3.7038},
         )
     )
     assert gps_result.status == "active"
@@ -257,7 +257,7 @@ def test_barcelona_dermatology_for_tomorrow() -> None:
     assert result.delay == "demain"
 
 
-def test_unsupported_destination_is_rejected_without_follow_up_questions() -> None:
+def test_unsupported_destination_change_requires_context_confirmation_first() -> None:
     service = IntakeService(MockProvider())
     previous = IntakeResult(
         location="Lisbonne",
@@ -267,13 +267,14 @@ def test_unsupported_destination_is_rejected_without_follow_up_questions() -> No
     result, _, metadata = asyncio.run(
         service.process("I am in Doha now, I want to see a nurse today.", previous)
     )
-    assert result.status == "destination_unavailable"
-    assert result.location == "Doha"
+    assert result.status == "pending_context_switch"
+    assert result.location == "Lisbonne"
+    assert result.pending_location == "Doha"
     assert result.detected_language == "en"
-    assert result.missing_fields == []
-    assert metadata["chat_message"] == (
-        "Sorry, Doha is not yet covered by our local practitioner network."
-    )
+    assert metadata["quick_replies"] == [
+        "Yes, it's for a relative",
+        "No, it's for me",
+    ]
     assert metadata["practitioners"] == []
 
 

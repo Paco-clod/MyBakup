@@ -4,6 +4,7 @@ import re
 import time
 import unicodedata
 from functools import lru_cache
+from math import asin, cos, radians, sin, sqrt
 from pathlib import Path
 from typing import Any
 
@@ -395,6 +396,44 @@ def _is_covered_destination(city: str) -> bool:
     return normalize(city) in _covered_cities()
 
 
+def _gps_matches_destination(
+    city: str,
+    coordinates: dict[str, float] | None,
+) -> bool:
+    """Reject missing, invalid, or distant coordinates for the claimed destination."""
+    destination = next(
+        (
+            details
+            for name, details in load_cities().items()
+            if normalize(name) == normalize(city)
+        ),
+        None,
+    )
+    if destination is None or coordinates is None:
+        return False
+    latitude = coordinates.get("lat")
+    longitude = coordinates.get("lon")
+    if (
+        latitude is None
+        or longitude is None
+        or not -90 <= latitude <= 90
+        or not -180 <= longitude <= 180
+    ):
+        return False
+
+    earth_radius_km = 6371
+    delta_lat = radians(destination["latitude"] - latitude)
+    delta_lon = radians(destination["longitude"] - longitude)
+    haversine = (
+        sin(delta_lat / 2) ** 2
+        + cos(radians(latitude))
+        * cos(radians(destination["latitude"]))
+        * sin(delta_lon / 2) ** 2
+    )
+    distance_km = 2 * earth_radius_km * asin(sqrt(min(1.0, haversine)))
+    return distance_km <= 250
+
+
 def normalize(text: str) -> str:
     """Retire accents et normalise la casse pour les comparaisons configurées."""
     decomposed = unicodedata.normalize("NFD", text)
@@ -482,6 +521,10 @@ class IntakeService:
         )
         if previous:
             previous = previous.model_copy(update={"detected_language": detected_language})
+        gps_blocked_message = GPS_BLOCKED_MESSAGES.get(
+            detected_language,
+            GPS_BLOCKED_MESSAGES["en"],
+        )
 
         if previous and previous.security_blocked:
             result = previous.model_copy(
@@ -498,8 +541,8 @@ class IntakeService:
                     "status": "security_blocked",
                     "action": None,
                     "quick_replies": [],
-                    "chat_message": GPS_BLOCKED_MESSAGES[detected_language],
-                    "results_status_message": GPS_BLOCKED_MESSAGES[detected_language],
+                    "chat_message": gps_blocked_message,
+                    "results_status_message": gps_blocked_message,
                     "practitioners": [],
                 }
             )
@@ -530,8 +573,8 @@ class IntakeService:
                     "status": "security_blocked",
                     "action": None,
                     "quick_replies": [],
-                    "chat_message": GPS_BLOCKED_MESSAGES[detected_language],
-                    "results_status_message": GPS_BLOCKED_MESSAGES[detected_language],
+                    "chat_message": gps_blocked_message,
+                    "results_status_message": gps_blocked_message,
                     "practitioners": [],
                 }
             )
@@ -552,6 +595,36 @@ class IntakeService:
                     "missing_fields": [],
                 }
             )
+            if not _gps_matches_destination(result.location or "", gps_coords):
+                result = result.model_copy(
+                    update={
+                        "status": "security_blocked",
+                        "security_blocked": True,
+                        "gps_verified": False,
+                        "gps_coords": None,
+                    }
+                )
+                observability = self._observability(start)
+                observability.update(
+                    {
+                        "status": "security_blocked",
+                        "action": None,
+                        "quick_replies": [],
+                        "chat_message": gps_blocked_message,
+                        "results_status_message": gps_blocked_message,
+                        "practitioners": [],
+                    }
+                )
+                log_intake_event(observability)
+                return result, [], observability
+            if not _is_covered_destination(result.location or ""):
+                return self._unsupported_destination_response(
+                    start,
+                    result,
+                    result.location or "",
+                    result.country,
+                    detected_language,
+                )
             observability = self._observability(start)
             observability.update(
                 {
@@ -591,6 +664,14 @@ class IntakeService:
                         "practitioners": [],
                     }
                 )
+                if not _is_covered_destination(result.location or ""):
+                    return self._unsupported_destination_response(
+                        start,
+                        result,
+                        result.location or "",
+                        result.country,
+                        detected_language,
+                    )
                 log_intake_event(observability)
                 return result, [], observability
 
@@ -638,6 +719,8 @@ class IntakeService:
             result = base.model_copy(
                 update={
                     "emergency": True,
+                    "location": city or base.location,
+                    "country": country or base.country,
                     "missing_fields": [],
                     "detected_language": detected_language,
                 }
@@ -658,7 +741,6 @@ class IntakeService:
 
         if (
             destination
-            and _is_covered_destination(destination)
             and previous
             and previous.location
             and previous.location != destination
@@ -685,6 +767,14 @@ class IntakeService:
                         "practitioners": [],
                     }
                 )
+                if not _is_covered_destination(destination):
+                    return self._unsupported_destination_response(
+                        start,
+                        result,
+                        destination,
+                        destination_country,
+                        detected_language,
+                    )
                 log_intake_event(observability)
                 return result, [], observability
 
@@ -746,33 +836,13 @@ class IntakeService:
 
         destination = destination or result.location
         if destination and not _is_covered_destination(destination):
-            result = result.model_copy(
-                update={
-                    "location": destination,
-                    "country": destination_country or result.country,
-                    "status": "destination_unavailable",
-                    "missing_fields": [],
-                    "detected_language": detected_language,
-                }
+            return self._unsupported_destination_response(
+                start,
+                result,
+                destination,
+                destination_country or result.country,
+                detected_language,
             )
-            observability = self._observability(start)
-            chat_message = result.information_message or (
-                UNSUPPORTED_DESTINATION_MESSAGES[message_language].format(
-                    city=destination
-                )
-            )
-            result.information_message = chat_message
-            observability.update(
-                {
-                    "status": "destination_unavailable",
-                    "action": None,
-                    "quick_replies": [],
-                    "chat_message": chat_message,
-                    "practitioners": [],
-                }
-            )
-            log_intake_event(observability)
-            return result, [], observability
 
         if result.language not in load_languages():
             result.language = None
@@ -880,6 +950,41 @@ class IntakeService:
             observability.setdefault("status", "active")
             observability.setdefault("action", None)
             observability.setdefault("quick_replies", [])
+        log_intake_event(observability)
+        return result, [], observability
+
+    def _unsupported_destination_response(
+        self,
+        start: float,
+        result: IntakeResult,
+        destination: str,
+        country: str | None,
+        detected_language: str,
+    ) -> tuple[IntakeResult, list[str], dict[str, Any]]:
+        language = detected_language if detected_language in LANGUAGE_NAMES else "en"
+        result = result.model_copy(
+            update={
+                "location": destination,
+                "country": country or result.country,
+                "status": "destination_unavailable",
+                "missing_fields": [],
+                "detected_language": detected_language,
+            }
+        )
+        chat_message = result.information_message or (
+            UNSUPPORTED_DESTINATION_MESSAGES[language].format(city=destination)
+        )
+        result.information_message = chat_message
+        observability = self._observability(start)
+        observability.update(
+            {
+                "status": "destination_unavailable",
+                "action": None,
+                "quick_replies": [],
+                "chat_message": chat_message,
+                "practitioners": [],
+            }
+        )
         log_intake_event(observability)
         return result, [], observability
 

@@ -2,10 +2,16 @@
 
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from app.booking_store import (
+    create_booking,
+    escalate_booking,
+    get_booking,
+    respond_to_booking,
+)
 from app.config import settings
 from app.intake.mistral_provider import MistralProvider
 from app.intake.mock_provider import MOCK_TRANSLATIONS, MockProvider
@@ -19,7 +25,14 @@ from app.intake.service import (
 from app.matching.engine import MatchingEngine
 from app.practitioner_store import load_practitioners
 from app.referentials import load_cities
-from app.schemas import IntakeRequest, IntakeResult, MatchRequest, Practitioner
+from app.schemas import (
+    BookingCreateRequest,
+    BookingResponseRequest,
+    IntakeRequest,
+    IntakeResult,
+    MatchRequest,
+    Practitioner,
+)
 
 app = FastAPI(title="MyBakup Backend", version="0.1.0")
 app.add_middleware(
@@ -193,6 +206,95 @@ def match(payload: MatchRequest) -> dict[str, object]:
         "expanded": expanded,
         "is_complete": is_complete,
         "chat_message": chat_message,
+    }
+
+
+@app.post("/api/bookings", status_code=201)
+def request_booking(payload: BookingCreateRequest) -> dict[str, object]:
+    """Crée une demande de confirmation; aucun paiement n'est initié."""
+    request = payload.request
+    if request.security_blocked or request.emergency or request.status in {
+        "security_blocked",
+        "destination_unavailable",
+    }:
+        raise HTTPException(status_code=409, detail="This request cannot be booked")
+    if request.missing_fields or not request.location:
+        raise HTTPException(status_code=422, detail="Request is incomplete")
+
+    practitioner = next(
+        (
+            item
+            for item in load_practitioners()
+            if item.id == payload.practitioner_id and item.active
+        ),
+        None,
+    )
+    if practitioner is None:
+        raise HTTPException(status_code=404, detail="Practitioner not found")
+    cities = load_cities()
+    coordinates = (38.7223, -9.1393)
+    if request.location in cities:
+        city = cities[request.location]
+        coordinates = (city["latitude"], city["longitude"])
+    ranked, _ = matching_engine.rank(
+        request,
+        load_practitioners(),
+        coordinates,
+    )
+    if not any(item.praticien.id == practitioner.id for item in ranked):
+        raise HTTPException(status_code=409, detail="Practitioner is not a match")
+    booking = create_booking(practitioner)
+    return {
+        "id": booking.id,
+        "status": booking.status,
+        "sla_minutes": 10,
+        "payment_due": False,
+        "practitioner": booking.practitioner,
+    }
+
+
+@app.post("/api/bookings/{booking_id}/escalate")
+def escalate_booking_sla(booking_id: str) -> dict[str, object]:
+    """Marque l'escalade vocale simulée après dépassement du SLA."""
+    booking = get_booking(booking_id)
+    if booking is None:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    if booking.status != "pending" or booking.escalated:
+        raise HTTPException(status_code=409, detail="Booking cannot be escalated")
+    booking = escalate_booking(booking_id)
+    if booking is None:
+        raise HTTPException(status_code=409, detail="Booking cannot be escalated")
+    return {
+        "id": booking.id,
+        "status": booking.status,
+        "escalated": booking.escalated,
+        "payment_due": False,
+        "practitioner": booking.practitioner,
+        "voice_language": booking.practitioner.languages[0]
+        if booking.practitioner.languages
+        else "en",
+    }
+
+
+@app.post("/api/bookings/{booking_id}/response")
+def answer_booking(
+    booking_id: str,
+    payload: BookingResponseRequest,
+) -> dict[str, object]:
+    """Enregistre la réponse simulée du praticien sans débiter le patient."""
+    booking = get_booking(booking_id)
+    if booking is None:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    if booking.status != "pending":
+        raise HTTPException(status_code=409, detail="Booking is no longer pending")
+    booking = respond_to_booking(booking_id, payload.decision)
+    if booking is None:
+        raise HTTPException(status_code=409, detail="Booking is no longer pending")
+    return {
+        "id": booking.id,
+        "status": booking.status,
+        "payment_due": False,
+        "practitioner": booking.practitioner,
     }
 
 

@@ -5,6 +5,20 @@ from app.main import app
 client = TestClient(app)
 
 
+def _booking_payload(practitioner: dict[str, object]) -> dict[str, object]:
+    return {
+        "practitioner_id": practitioner["id"],
+        "request": {
+            "location": practitioner["city"],
+            "country": practitioner["country"],
+            "language": practitioner["languages"][0],
+            "specialty": practitioner["specialty"],
+            "delay": "Demain",
+            "missing_fields": [],
+        },
+    }
+
+
 def test_health_and_practitioner_routes() -> None:
     assert client.get("/health").json() == {"status": "ok"}
     response = client.get("/api/practitioners")
@@ -132,6 +146,130 @@ def test_destination_switch_question_returns_quick_replies() -> None:
         "Oui, c'est pour un proche",
         "Non, c'est pour moi",
     ]
+
+
+def test_unsupported_destination_change_is_confirmed_before_coverage_check() -> None:
+    response = client.post(
+        "/api/intake",
+        json={
+            "message": "Je cherche un médecin à Doha",
+            "request": {"location": "Lisbonne", "country": "Portugal"},
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "pending_context_switch"
+    assert body["intake"]["pending_location"] == "Doha"
+    assert body["quick_replies"] == [
+        "Oui, c'est pour un proche",
+        "Non, c'est pour moi",
+    ]
+
+
+def test_gps_coordinates_must_match_the_pending_destination() -> None:
+    response = client.post(
+        "/api/intake",
+        json={
+            "message": "Validation de la position",
+            "request": {
+                "location": "Lisbonne",
+                "country": "Portugal",
+                "status": "pending_context_switch",
+                "pending_location": "Doha",
+                "pending_country": "Qatar",
+            },
+            "gps_verified": True,
+            "coords": {"lat": 38.7223, "lon": -9.1393},
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "security_blocked"
+    assert body["intake"]["security_blocked"] is True
+    assert body["practitioners"] == []
+
+
+def test_confirmed_unsupported_destination_returns_no_results() -> None:
+    response = client.post(
+        "/api/intake",
+        json={
+            "message": "Oui, c'est pour un proche",
+            "request": {
+                "location": "Lisbonne",
+                "country": "Portugal",
+                "status": "pending_context_switch",
+                "pending_location": "Doha",
+                "pending_country": "Qatar",
+            },
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "destination_unavailable"
+    assert body["practitioners"] == []
+
+
+def test_booking_confirmation_and_sla_escalation_never_charge_before_acceptance() -> None:
+    practitioner = client.get("/api/practitioners").json()[0]
+    created = client.post(
+        "/api/bookings",
+        json=_booking_payload(practitioner),
+    )
+
+    assert created.status_code == 201
+    booking = created.json()
+    assert booking["status"] == "pending"
+    assert booking["sla_minutes"] == 10
+    assert booking["payment_due"] is False
+
+    escalated = client.post(f"/api/bookings/{booking['id']}/escalate")
+    assert escalated.status_code == 200
+    assert escalated.json()["escalated"] is True
+    assert escalated.json()["payment_due"] is False
+    assert client.post(f"/api/bookings/{booking['id']}/escalate").status_code == 409
+
+    accepted = client.post(
+        f"/api/bookings/{booking['id']}/response",
+        json={"decision": "accepted"},
+    )
+    assert accepted.status_code == 200
+    assert accepted.json()["status"] == "accepted"
+    assert accepted.json()["payment_due"] is False
+
+
+def test_declined_booking_can_be_simulated_without_payment() -> None:
+    practitioner = client.get("/api/practitioners").json()[0]
+    created = client.post(
+        "/api/bookings",
+        json=_booking_payload(practitioner),
+    ).json()
+
+    declined = client.post(
+        f"/api/bookings/{created['id']}/response",
+        json={"decision": "declined"},
+    )
+
+    assert declined.status_code == 200
+    assert declined.json()["status"] == "declined"
+    assert declined.json()["payment_due"] is False
+    assert client.post(
+        f"/api/bookings/{created['id']}/response",
+        json={"decision": "accepted"},
+    ).status_code == 409
+
+
+def test_gps_blocked_request_cannot_create_booking() -> None:
+    practitioner = client.get("/api/practitioners").json()[0]
+    payload = _booking_payload(practitioner)
+    payload["request"]["security_blocked"] = True
+    payload["request"]["status"] = "security_blocked"
+
+    response = client.post("/api/bookings", json=payload)
+
+    assert response.status_code == 409
 
 
 def test_language_question_always_has_quick_replies() -> None:
