@@ -1,6 +1,6 @@
 # Guide de soutenance — Questions techniques du jury
 
-Cette fiche décrit le fonctionnement réel du prototype MyBakup. Les praticiens et rendez-vous sont fictifs : les appels, confirmations et paiements évoqués dans l'interface sont des simulations, pas des actes médicaux ou transactions réels.
+Cette fiche décrit le fonctionnement réel du prototype MyBakup. Les praticiens et rendez-vous sont fictifs : la confirmation, l'escalade automatique et les paiements sont simulés. Après un clic volontaire, les liens de démonstration peuvent toutefois ouvrir WhatsApp ou le téléphone avec les numéros configurés.
 
 ## 1. AI Intake hybride : Mistral AI et fallback déterministe
 
@@ -38,13 +38,13 @@ Cette fiche décrit le fonctionnement réel du prototype MyBakup. Les praticiens
 ## 4. Gouvernance de session et géolocalisation GPS
 
 1. **Comment ça marche**  
-   Le navigateur peut demander une position avec l'API de géolocalisation. Le parcours attend au plus 35 secondes, propose un nouvel essai après expiration et distingue cette expiration d'un refus explicite. Le backend compare les coordonnées reçues à celles de la destination avec une distance Haversine et une tolérance de 250 km. Une demande faite pour un proche peut expliquer un changement de ville et suit un traitement dédié.
+   Après un besoin fréquent ou un premier message sans ville, l'interface demande la ville et propose « Détecter ma position » ou « Saisir ma ville ». Le GPS attend jusqu'à 35 secondes; les coordonnées sont converties en adresse par Nominatim (OpenStreetMap), avec sélection de la ville de référentiel la plus proche si le service est indisponible. Le contrôle distinct de changement de ville compare les coordonnées au référentiel avec Haversine et une tolérance de 250 km. Une demande pour un proche suit un traitement dédié.
 2. **Fichiers, technologies et fonctions**  
-   `public/app.js` appelle `navigator.geolocation.getCurrentPosition` et transmet le résultat; `backend/app/intake/service.py` gère les états de session et `_gps_matches_destination` valide les coordonnées avec la formule Haversine.
+   `public/app.js` appelle `navigator.geolocation.getCurrentPosition` avec un délai de 35 s; `backend/app/main.py` expose `GET /api/location/reverse-geocode` et `reverse_geocode_location`, qui interroge Nominatim puis utilise `backend/data/referentials/cities.yaml` en repli. `backend/app/intake/service.py` gère les états de session et `_gps_matches_destination` valide les coordonnées avec Haversine.
 3. **Pourquoi ce choix**  
-   La validation apporte un signal de cohérence géographique sans exiger d'infrastructure ou de service tiers supplémentaire. Elle reste une heuristique : les coordonnées du navigateur ne prouvent pas l'identité ni la présence réelle. Le prototype ne vérifie pas l'ASN côté serveur et ne résiste pas à un spoofing matériel sur un appareil compromis.
+   La validation apporte un signal de cohérence géographique; Nominatim fournit une adresse lisible sans maintenir un service de géocodage. En échange, après consentement GPS, les coordonnées sont transmises au backend puis au service OpenStreetMap. Les coordonnées du navigateur ne prouvent pas l'identité ni la présence réelle.
 4. **Réponse prête à l'oral**  
-   *« Le GPS permet de repérer une incohérence grossière, pas d'authentifier la position. Un VPN IP classique n'affecte pas directement les coordonnées GPS, mais un utilisateur peut falsifier la position sur un appareil compromis. C'est une limite assumée du prototype, sans contrôle ASN côté serveur. »*
+   *« Le GPS permet de repérer une incohérence grossière et de préremplir une ville, pas d'authentifier la position. Les coordonnées sont envoyées à Nominatim pour l'adresse; un repli local utilise la ville de référentiel la plus proche. Un VPN IP classique n'affecte pas directement le GPS, mais un appareil compromis peut falsifier ses coordonnées. Le prototype ne fait pas de contrôle ASN côté serveur. »*
 
 ## 5. Multilingue et reconnaissance vocale
 
@@ -60,13 +60,13 @@ Cette fiche décrit le fonctionnement réel du prototype MyBakup. Les praticiens
 ## 6. Réservation éthique et escalade SLA
 
 1. **Comment ça marche**  
-   Le parcours de démonstration crée une demande, simule une escalade après le délai prévu et permet de simuler l'acceptation ou le refus du praticien. Après confirmation simulée, l'interface affiche les étapes suivantes, une fiche de liaison et un export calendrier `.ics`. En cas de refus, elle peut proposer un autre praticien ou la téléconsultation.
+   Le parcours de démonstration crée une demande, permet de simuler l'escalade, puis l'acceptation ou le refus du praticien. Après escalade, la voix est simulée localement avec `speechSynthesis`; les actions WhatsApp et téléphone sont des liens `wa.me` et `tel:` activés uniquement par le voyageur. Après confirmation simulée, l'interface affiche une fiche de liaison et un export calendrier `.ics`. En cas de refus, elle peut proposer un autre praticien ou la téléconsultation.
 2. **Fichiers, technologies et fonctions**  
-   `backend/app/booking_store.py` conserve l'état des réservations en mémoire; `backend/app/main.py` expose les routes de demande, d'escalade et de réponse; `public/app.js` pilote les simulations, utilise `window.speechSynthesis` pour l'escalade parlée et génère le fichier `.ics` côté client. Les horaires sont construits avec `zoneinfo` et `tzdata`.
+   `backend/app/booking_store.py` conserve l'état des réservations en mémoire; `backend/app/main.py` expose les routes de demande, d'escalade et de réponse; `backend/app/config.py` fournit `SLA_ESCALATION_PHONE_PRIMARY` et `SLA_ESCALATION_PHONE_SECONDARY`; `public/app.js` pilote les simulations, `window.speechSynthesis`, les liens WhatsApp/téléphone et le fichier `.ics` client. Les horaires sont construits avec `zoneinfo` et `tzdata`.
 3. **Pourquoi ce choix**  
-   Le parcours distingue clairement la demande de la confirmation et présente le principe produit : aucune somme ne doit être encaissée avant confirmation du médecin. Pour le prototype, la réservation, l'escalade et la confirmation sont simulées : il n'y a ni appel réel au praticien, ni agenda réel, ni préautorisation bancaire ou paiement effectif.
+   Le parcours distingue clairement la demande de la confirmation et présente le principe produit : aucune somme ne doit être encaissée avant confirmation du médecin. La confirmation, l'escalade vocale, l'agenda et le paiement sont simulés; les boutons ne font que lancer WhatsApp ou le téléphone après une action explicite, sans envoyer automatiquement une notification.
 4. **Réponse prête à l'oral**  
-   *« Le prototype démontre l'ordre éthique du parcours : demande, confirmation du praticien, puis seulement règlement. Il ne traite pas de paiement réel; une mise en production nécessiterait un prestataire de paiement, une gestion fiable des disponibilités et un véritable canal de notification au praticien. »*
+   *« Le prototype démontre l'ordre éthique du parcours : demande, confirmation du praticien, puis seulement règlement. La voix est une simulation; les liens WhatsApp/tel ouvrent un contact uniquement au clic. Une mise en production nécessiterait un prestataire de paiement, une gestion fiable des disponibilités et un canal de notification opérationnel. »*
 
 ## 7. API et stack technique
 
@@ -82,21 +82,21 @@ Cette fiche décrit le fonctionnement réel du prototype MyBakup. Les praticiens
 ## 8. Numérique responsable, sobriété et confidentialité
 
 1. **Comment ça marche**  
-   Le bouton Éco bascule l'affichage sombre basse consommation (fond `#0F172A`, cartes `#1E293B`), supprime les ombres et animations, conserve le choix dans `localStorage` et transmet `eco_mode=true` à l'API pour utiliser le provider local. Il ne crée aucun message dans la conversation médicale. Le projet utilise des ressources front-end légères, évite les polices distantes, compresse les réponses HTTP et journalise des métadonnées plutôt que le texte brut de l'utilisateur.
+   Le menu « Aa » propose des curseurs progressifs de texte (90 à 140 %, pas de 5 %) et de contraste (100 à 150 %, pas de 10 %), une police de lecture et une remise à zéro; les préférences sont conservées dans `localStorage`. Le mode Éco bascule l'affichage sombre basse consommation (fond `#0F172A`, cartes `#1E293B`), supprime les ombres et animations, et transmet `eco_mode=true` à l'API pour utiliser le provider local. Le chat et les résultats utilisent des régions `aria-live`; le lien d'évitement et les commandes clavier aident à naviguer sans souris.
 2. **Fichiers, technologies et fonctions**  
-   `public/index.html`, `public/app.js`, `public/texts.js` et `public/styles.css` portent le menu `Aa`, les paliers typographiques (90 %, 100 %, 112 %, 125 %), la police lisible, le contraste renforcé, le lien d’évitement et les régions `aria-live`. Les préférences sont sauvegardées dans `localStorage`; `scripts/check_contrast.py` contrôle certaines paires de couleurs.
+   `public/index.html`, `public/app.js`, `public/texts.js` et `public/styles.css` portent les curseurs typographiques et de contraste, la police lisible, le lien d’évitement et les régions `aria-live`. `localStorage` conserve les préférences; `scripts/check_contrast.py` contrôle certaines paires de couleurs.
 3. **Pourquoi ce choix**  
-   Le mode local évite les appels LLM non essentiels et peut convenir à une connexion limitée; la palette sombre adaptée aux écrans OLED et la suppression des animations/ombres participent à une présentation plus sobre. Les réglages de texte et de lecture permettent une adaptation sans modifier le contenu médical. Les paires noir/blanc visées sont testées à 7:1 ou plus, mais le script ne valide pas toutes les combinaisons; aucune conformité RGAA/WCAG complète ne peut être revendiquée sur cette seule base. Côté confidentialité, les journaux applicatifs n'enregistrent pas le message brut, mais le mode Mistral transmet le texte au fournisseur. Les données de démonstration sont fictives; cela ne suffit pas à démontrer une conformité RGPD en production.
+   Le mode local évite les appels LLM non essentiels et peut convenir à une connexion limitée; la palette sombre adaptée aux écrans OLED et la suppression des animations/ombres participent à une présentation plus sobre.    Les réglages de texte et de lecture permettent une adaptation sans modifier le contenu médical. Le curseur applique un filtre de contraste progressif; il ne garantit pas à lui seul un ratio WCAG précis. Le script ne valide pas toutes les combinaisons; aucune conformité RGAA/WCAG complète ne peut être revendiquée sur cette seule base. Côté confidentialité, les journaux applicatifs n'enregistrent pas le message brut, mais le mode Mistral transmet le texte au fournisseur et la recherche d'adresse transmet les coordonnées à Nominatim après consentement.
 4. **Réponse prête à l'oral**  
-   *« La personne peut régler la taille du texte, activer une police avec davantage d'espacement, renforcer le contraste, naviguer au clavier et recevoir les mises à jour par lecteur d’écran. Le mode Éco ajoute un thème sombre et coupe animations et ombres. Nous avons des vérifications ciblées de contraste, mais pas un audit complet ni une certification RGAA/WCAG. »*
+   *« La personne peut régler la taille de 90 à 140 %, augmenter le contraste jusqu'à 150 %, activer une police avec davantage d'espacement, naviguer au clavier et recevoir les mises à jour via aria-live. Le mode Éco ajoute un thème sombre OLED et coupe animations et ombres. Nous avons des vérifications ciblées, mais pas un audit complet ni une certification RGAA/WCAG. »*
 
    **Questions fréquentes du jury**
 
-   - **Question :** « Le bouton A++ respecte-t-il le zoom à 200 % sans perte de contenu ? »
-     **Réponse :** « Il augmente les tailles typographiques jusqu’à 125 % et la mise en page est responsive, mais cette option ne remplace pas un test complet de zoom à 200 % sur tous les écrans. Ce test doit faire partie de la recette accessibilité. »
+   - **Question :** « Le curseur de texte jusqu'à 140 % prouve-t-il le respect du zoom à 200 % ? »
+     **Réponse :** « Non. Il permet un ajustement rapide, mais ne remplace pas un test complet de zoom à 200 % sur tous les écrans. Ce test doit faire partie de la recette accessibilité. »
    - **Question :** « La police proposée guérit-elle la dyslexie ? »
      **Réponse :** « Non. C’est une option de confort de lecture avec une police système, un interlignage plus grand et un espacement légèrement accru. Les besoins varient selon les personnes; l’option ne constitue ni traitement ni garantie d’accessibilité universelle. »
    - **Question :** « Pouvez-vous garantir le niveau AAA sur toute l’application ? »
-     **Réponse :** « Non. Le mode renforcé fournit des combinaisons noir/blanc à fort contraste et le script mesure des paires définies. Une conformité AAA globale demanderait d’auditer toutes les pages, les états interactifs, les composants générés et les critères WCAG applicables. »
+     **Réponse :** « Non. Le curseur augmente le contraste visuel, mais ne calcule pas une garantie AAA pour chaque élément. Une conformité globale demanderait d’auditer toutes les pages, les états interactifs, les composants générés et les critères WCAG applicables. »
    - **Question :** « Comment les lecteurs d’écran sont-ils pris en compte ? »
      **Réponse :** « Le chat annonce les nouveaux messages avec `role=log` et `aria-live=polite`; les résultats utilisent une région de statut, et le lien d’évitement mène au formulaire. Il reste nécessaire de vérifier les annonces avec plusieurs lecteurs d’écran réels. »

@@ -50,6 +50,7 @@ class Practitioner(BaseModel):
     experienceYears: int = Field(ge=0)
     availableToday: bool
     active: bool = True
+    phone: str | None = None
 
 
 class CriterionDetail(BaseModel):

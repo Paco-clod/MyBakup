@@ -100,10 +100,13 @@ Les routes `POST /api/bookings`, `/api/bookings/{id}/escalate` et
 `/api/bookings/{id}/response` fournissent les états de démonstration. Le bouton
 « Simuler +10 min » déclenche l'état d'escalade et la Web Speech API prononce
 localement une consigne dans une langue déclarée par le praticien. Il s'agit d'une
-simulation audible dans le navigateur, pas d'un appel téléphonique ni d'une
-notification réellement transmise au médecin. Les réservations de démonstration
-sont conservées uniquement en mémoire et ne contiennent aucune donnée médicale du
-patient.
+simulation audible dans le navigateur, pas d'un appel automatique ni d'une notification
+transmise au médecin. Après l'escalade, des liens `wa.me` et `tel:` permettent au
+voyageur de lancer volontairement une relance WhatsApp ou un appel vers les numéros de
+démonstration configurés par `SLA_ESCALATION_PHONE_PRIMARY` et
+`SLA_ESCALATION_PHONE_SECONDARY`. L'ouverture d'un lien n'envoie rien sans action de la
+personne. Les réservations sont conservées uniquement en mémoire et ne contiennent
+aucune donnée médicale du patient.
 
 Après acceptation, l'interface révèle le CTA de paiement et un récapitulatif
 préparatoire mutuelle. Aucun prestataire de paiement n'est configuré : le CTA
@@ -254,18 +257,18 @@ de démonstration et non le coût d'un futur service de production.
 
 ### 3. Accessibilité universelle et inclusion — RGAA / WCAG AA
 
-Le menu d'accessibilité du header conserve les choix dans `localStorage` :
+Le menu repliable « Aa » du header conserve les choix dans `localStorage` :
 
-- quatre paliers de texte A−, A, A+ et A++ (90 %, 100 %, 112 % et 125 %), appliqués
-  aux tailles typographiques sans fixer la largeur des colonnes; le contenu peut
-  revenir à la ligne et la grille garde ses règles responsives;
+- un curseur de taille de texte progressif de 90 % à 140 % par pas de 5 %, avec
+  application immédiate à la racine typographique et aux tailles de composants;
+- un curseur de contraste de 100 % à 150 % par pas de 10 %, qui renforce le contraste
+  et les contours, accompagné d'une case « Police haute lisibilité » et d'une remise
+  à zéro;
 - une police système de lecture (Verdana / Trebuchet MS) avec interlignage 1,65 et
   espacement des lettres de 0,02 em, sans téléchargement d'une police distante;
-- un thème de contraste renforcé avec texte noir sur fond blanc, bordures noires et
-  focus clavier orange entouré d'un repère noir;
 - un lien d'évitement vers la demande, les régions `aria-live` du chat et des résultats,
   des commandes utilisables au clavier et la prise en charge de
-  `prefers-reduced-motion`.
+  `prefers-reduced-motion`. Le menu se ferme au clic extérieur ou avec Échap.
 
 Les combinaisons de texte noir/blanc et certaines couleurs de l'interface sont
 contrôlées par `scripts/check_contrast.py`, notamment celles visées au niveau AAA
@@ -290,11 +293,19 @@ compare les coordonnées au centre de la destination et ne se sert pas du fuseau
 comme preuve. Il s'agit d'une heuristique de cohérence géographique, pas d'un détecteur
 ou bloqueur de VPN; les coordonnées navigateur peuvent être imprécises ou falsifiées.
 Un refus GPS ou une incohérence bloque la session jusqu'à une nouvelle demande. La
-réservation est une simulation : le praticien doit confirmer avant que l'interface
+position choisie depuis « Besoins fréquents » est convertie en ville et adresse via
+`GET /api/location/reverse-geocode`, qui interroge Nominatim (OpenStreetMap) et utilise
+le référentiel local `cities.yaml` pour sélectionner la ville la plus proche si
+Nominatim est indisponible. Les coordonnées sont transmises au backend uniquement après
+le consentement navigateur à la géolocalisation; la recherche externe implique leur
+transmission à Nominatim.
+
+La réservation est une simulation : le praticien doit confirmer avant que l'interface
 n'affiche l'étape de paiement, et aucun paiement n'est réellement exécuté. L'escalade
-SLA de 10 minutes est une simulation vocale dans le navigateur, pas un appel réel au
-praticien. Les données et disponibilités de démonstration ne valent pas une promesse
-de prise en charge médicale réelle. Les deux horaires proposés sont des créneaux
+SLA de 10 minutes est une simulation vocale dans le navigateur. Les liens WhatsApp et
+téléphone ouvrent de vrais clients/applications seulement après clic explicite; ils ne
+déclenchent pas de contact automatique. Les données et disponibilités de démonstration
+ne valent pas une promesse de prise en charge médicale réelle. Les deux horaires proposés sont des créneaux
 fictifs calculés à partir du champ de disponibilité de démonstration; ils ne reflètent
 pas un agenda praticien en temps réel. L'export `.ics` n'est proposé qu'après
 confirmation simulée. La fiche de liaison affiche le motif structuré d'origine et une

@@ -3,6 +3,7 @@
 import csv
 from pathlib import Path
 
+from app.config import settings
 from app.schemas import Practitioner
 
 DATA_FILE = Path(__file__).resolve().parents[1] / "data" / "practitioners.fake.csv"
@@ -27,6 +28,13 @@ def load_practitioners() -> list[Practitioner]:
                 experienceYears=int(row["experienceYears"]),
                 availableToday=row["availableToday"].lower() == "true",
                 active=row.get("active", "true").lower() == "true",
+                phone=(
+                    settings.sla_escalation_phone_primary
+                    if row["id"] == "pt-1"
+                    else settings.sla_escalation_phone_secondary
+                    if row["id"] == "pt-2"
+                    else row.get("phone") or None
+                ),
             )
             for row in rows
         ]

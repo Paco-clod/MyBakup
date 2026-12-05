@@ -129,8 +129,64 @@ LANGUAGE_QUICK_REPLIES = {
 }
 
 LOCATION_QUESTIONS = {
-    language: copy["location_question"]
-    for language, copy in MOCK_TRANSLATIONS.items()
+    "fr": "Où vous trouvez-vous actuellement ?",
+    "en": "Where are you currently located?",
+    "es": "¿Dónde se encuentra actualmente?",
+    "it": "Dove si trova attualmente?",
+    "pt": "Onde se encontra atualmente?",
+    "de": "Wo befinden Sie sich gerade?",
+    "ar": "أين توجد حاليًا؟",
+}
+
+LOCATION_QUICK_REPLIES = {
+    "fr": ["📍 Détecter ma position", "✍️ Saisir ma ville"],
+    "en": ["📍 Detect my location", "✍️ Enter my city"],
+    "es": ["📍 Detectar mi ubicación", "✍️ Escribir mi ciudad"],
+    "it": ["📍 Rileva la mia posizione", "✍️ Inserisci la città"],
+    "pt": ["📍 Detetar a minha localização", "✍️ Introduzir a cidade"],
+    "de": ["📍 Meinen Standort ermitteln", "✍️ Stadt eingeben"],
+    "ar": ["📍 تحديد موقعي", "✍️ إدخال مدينتي"],
+}
+
+LANGUAGE_NAMES_LOCALIZED = {
+    "fr": {
+        "fr": "français", "en": "anglais", "es": "espagnol", "it": "italien",
+        "pt": "portugais", "de": "allemand", "ar": "arabe",
+    },
+    "en": {
+        "fr": "French", "en": "English", "es": "Spanish", "it": "Italian",
+        "pt": "Portuguese", "de": "German", "ar": "Arabic",
+    },
+    "es": {
+        "fr": "francés", "en": "inglés", "es": "español", "it": "italiano",
+        "pt": "portugués", "de": "alemán", "ar": "árabe",
+    },
+    "it": {
+        "fr": "francese", "en": "inglese", "es": "spagnolo", "it": "italiano",
+        "pt": "portoghese", "de": "tedesco", "ar": "arabo",
+    },
+    "pt": {
+        "fr": "francês", "en": "inglês", "es": "espanhol", "it": "italiano",
+        "pt": "português", "de": "alemão", "ar": "árabe",
+    },
+    "de": {
+        "fr": "Französisch", "en": "Englisch", "es": "Spanisch", "it": "Italienisch",
+        "pt": "Portugiesisch", "de": "Deutsch", "ar": "Arabisch",
+    },
+    "ar": {
+        "fr": "الفرنسية", "en": "الإنجليزية", "es": "الإسبانية", "it": "الإيطالية",
+        "pt": "البرتغالية", "de": "الألمانية", "ar": "العربية",
+    },
+}
+
+LOCATION_ACKNOWLEDGEMENTS = {
+    "fr": "C'est noté pour {language}. Où vous trouvez-vous actuellement ?",
+    "en": "Noted: {language}. Where are you currently located?",
+    "es": "Anotado: {language}. ¿Dónde se encuentra actualmente?",
+    "it": "Ho annotato {language}. Dove si trova attualmente?",
+    "pt": "Anotado: {language}. Onde se encontra atualmente?",
+    "de": "{language} ist notiert. Wo befinden Sie sich gerade?",
+    "ar": "تم تسجيل {language}. أين توجد حاليًا؟",
 }
 
 LANGUAGE_QUESTIONS = {
@@ -858,7 +914,27 @@ class IntakeService:
             missing.append("language")
         result.missing_fields = missing
         observability = self._observability(start)
-        if "delay" in missing:
+        if "location" in missing:
+            chat_message = LOCATION_QUESTIONS[message_language]
+            if previous and selected_language:
+                localized_name = LANGUAGE_NAMES_LOCALIZED[message_language][
+                    selected_language
+                ]
+                chat_message = LOCATION_ACKNOWLEDGEMENTS[message_language].format(
+                    language=localized_name,
+                )
+            result.clarification_question = chat_message
+            quick_replies = LOCATION_QUICK_REPLIES[message_language]
+            observability.update(
+                {
+                    "status": "location_confirmation",
+                    "action": None,
+                    "quick_replies": quick_replies,
+                    "quick_reply_actions": ["detect_location", "enter_location"],
+                    "chat_message": chat_message,
+                }
+            )
+        elif "delay" in missing:
             quick_replies = (
                 result.quick_replies
                 if len(result.quick_replies) == 4
@@ -932,19 +1008,6 @@ class IntakeService:
             )
             result.clarification_question = (
                 result.clarification_question or chat_message
-            )
-        elif "location" in missing:
-            chat_message = result.clarification_question or LOCATION_QUESTIONS[
-                message_language
-            ]
-            result.clarification_question = chat_message
-            observability.update(
-                {
-                    "status": "location_confirmation",
-                    "action": None,
-                    "quick_replies": [],
-                    "chat_message": chat_message,
-                }
             )
         else:
             observability.setdefault("status", "active")

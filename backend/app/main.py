@@ -1,10 +1,12 @@
 """Application FastAPI du backend MyBakup."""
 
 from datetime import datetime, time, timedelta
+from math import asin, cos, radians, sin, sqrt
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import FastAPI, HTTPException
+import httpx
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
@@ -24,6 +26,7 @@ from app.intake.service import (
     LANGUAGE_QUESTIONS,
     LANGUAGE_QUICK_REPLIES,
     LOCATION_QUESTIONS,
+    LOCATION_QUICK_REPLIES,
     IntakeService,
 )
 from app.matching.engine import MatchingEngine
@@ -71,6 +74,86 @@ COUNTRY_TIMEZONES = {
     "Qatar": "Asia/Qatar",
     "Royaume-Uni": "Europe/London",
 }
+
+
+def _canonical_city(value: str) -> str:
+    cities = load_cities()
+    normalized = value.casefold().strip()
+    for city, details in cities.items():
+        aliases = [city, *details.get("aliases", [])]
+        if normalized in {alias.casefold().strip() for alias in aliases}:
+            return city
+    return value.strip()
+
+
+def _nearest_referential_city(latitude: float, longitude: float) -> str:
+    cities = load_cities()
+    lat1, lon1 = radians(latitude), radians(longitude)
+
+    def distance_km(city: dict[str, object]) -> float:
+        lat2 = radians(float(city["latitude"]))
+        lon2 = radians(float(city["longitude"]))
+        delta_lat, delta_lon = lat2 - lat1, lon2 - lon1
+        haversine = (
+            sin(delta_lat / 2) ** 2
+            + cos(lat1) * cos(lat2) * sin(delta_lon / 2) ** 2
+        )
+        return 6371 * 2 * asin(sqrt(haversine))
+
+    return min(cities, key=lambda city: distance_km(cities[city]))
+
+
+async def reverse_geocode_location(latitude: float, longitude: float) -> dict[str, str]:
+    """Reverse-geocode with Nominatim, using local city data if it is unavailable."""
+    try:
+        async with httpx.AsyncClient(
+            timeout=4.0,
+            headers={
+                "User-Agent": "MyBakup/0.1 (https://github.com/Paco-clod/MyBakup)",
+            },
+        ) as client:
+            response = await client.get(
+                "https://nominatim.openstreetmap.org/reverse",
+                params={
+                    "format": "jsonv2",
+                    "lat": latitude,
+                    "lon": longitude,
+                    "addressdetails": 1,
+                },
+            )
+            response.raise_for_status()
+            payload = response.json()
+        if not isinstance(payload, dict):
+            payload = {}
+        address = payload.get("address", {})
+        if not isinstance(address, dict):
+            address = {}
+        city_name = next(
+            (
+                address[key]
+                for key in ("city", "town", "village", "municipality", "county")
+                if address.get(key)
+            ),
+            None,
+        )
+        if city_name:
+            return {
+                "city": _canonical_city(city_name),
+                "address": payload.get("display_name", city_name),
+                "country": address.get("country", ""),
+                "fallback": "false",
+            }
+    except (httpx.HTTPError, ValueError, TypeError):
+        pass
+
+    city = _nearest_referential_city(latitude, longitude)
+    city_data = load_cities()[city]
+    return {
+        "city": city,
+        "address": city,
+        "country": str(city_data["country"]),
+        "fallback": "true",
+    }
 
 
 def available_appointment_slots(
@@ -160,6 +243,8 @@ async def intake(payload: IntakeRequest) -> dict[str, object]:
         ]
     elif "language" in result.missing_fields and not quick_replies:
         quick_replies = LANGUAGE_QUICK_REPLIES[language]
+    elif "location" in result.missing_fields and not quick_replies:
+        quick_replies = LOCATION_QUICK_REPLIES[language]
 
     return {
         "intake": result,
@@ -170,6 +255,7 @@ async def intake(payload: IntakeRequest) -> dict[str, object]:
         "status": observability.get("status", "active"),
         "action": observability.get("action"),
         "quick_replies": quick_replies,
+        "quick_reply_actions": observability.get("quick_reply_actions", []),
         "chat_message": observability.get("chat_message"),
         "results_status_message": observability.get("results_status_message"),
         "practitioners": observability.get("practitioners"),
@@ -327,6 +413,7 @@ def escalate_booking_sla(booking_id: str) -> dict[str, object]:
         "escalated": booking.escalated,
         "payment_due": False,
         "practitioner": booking.practitioner,
+        "contact_phone": booking.practitioner.phone,
         "voice_language": booking.practitioner.languages[0]
         if booking.practitioner.languages
         else "en",
@@ -371,6 +458,15 @@ def practitioners() -> list[Practitioner]:
 def health() -> dict[str, str]:
     """Indique que le processus API répond."""
     return {"status": "ok"}
+
+
+@app.get("/api/location/reverse-geocode")
+async def reverse_geocode(
+    lat: float = Query(ge=-90, le=90),
+    lon: float = Query(ge=-180, le=180),
+) -> dict[str, str]:
+    """Converts browser coordinates to a readable place without storing them."""
+    return await reverse_geocode_location(lat, lon)
 
 
 @app.get("/favicon.ico", include_in_schema=False)

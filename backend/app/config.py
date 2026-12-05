@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     mistral_api_key: str = ""
     mistral_model: str = "mistral-small-latest"
     mistral_timeout_seconds: float = 8.0
+    sla_escalation_phone_primary: str = "+33605837368"
+    sla_escalation_phone_secondary: str = "+33605514194"
 
     model_config = SettingsConfigDict(
         env_file=".env",

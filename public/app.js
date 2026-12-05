@@ -17,9 +17,14 @@ const dictationButton = document.querySelector("#voice-btn");
 const ecoToggle = document.querySelector("#eco-toggle");
 const ecoToggleLabel = document.querySelector("#eco-toggle-label");
 const ecoStatusBadge = document.querySelector("#eco-status-badge");
+const accessibilityMenu = document.querySelector(".accessibility-menu");
 const readableFontToggle = document.querySelector("#readable-font-toggle");
-const highContrastToggle = document.querySelector("#high-contrast-toggle");
-const textScaleButtons = [...document.querySelectorAll("[data-text-scale]")];
+const textSizeRange = document.querySelector("#text-size-range");
+const textSizeValue = document.querySelector("#text-size-value");
+const contrastRange = document.querySelector("#contrast-range");
+const contrastValue = document.querySelector("#contrast-value");
+const accessibilityReset = document.querySelector("#accessibility-reset");
+const quickStarts = document.querySelector(".quick-starts");
 
 let currentRequest = {};
 let busy = false;
@@ -41,14 +46,21 @@ let bookingPending = false;
 let ecoMode = false;
 
 function loadAccessibilityPreferences() {
-  const defaults = { textScale: 1, readableFont: false, highContrast: false };
+  const defaults = { textScale: 100, contrast: 100, readableFont: false };
   try {
     const saved = JSON.parse(localStorage.getItem("mybakup-accessibility") || "{}");
-    const supportedScales = [0.9, 1, 1.12, 1.25];
+    const oldScales = { 0.9: 90, 1: 100, 1.12: 110, 1.25: 125 };
+    const textScale = Number.isFinite(saved.textScale)
+      ? (saved.textScale < 2 ? oldScales[saved.textScale] || 100 : saved.textScale)
+      : defaults.textScale;
     return {
-      textScale: supportedScales.includes(saved.textScale) ? saved.textScale : defaults.textScale,
+      textScale: textScale >= 90 && textScale <= 140 && textScale % 5 === 0
+        ? textScale
+        : defaults.textScale,
+      contrast: [100, 110, 120, 130, 140, 150].includes(saved.contrast)
+        ? saved.contrast
+        : saved.highContrast === true ? 150 : defaults.contrast,
       readableFont: saved.readableFont === true,
-      highContrast: saved.highContrast === true,
     };
   } catch {
     return defaults;
@@ -58,15 +70,19 @@ function loadAccessibilityPreferences() {
 let accessibilityPreferences = loadAccessibilityPreferences();
 
 function renderAccessibilityPreferences() {
-  const { textScale, readableFont, highContrast } = accessibilityPreferences;
-  document.body.style.setProperty("--accessibility-font-scale", String(textScale));
+  const { textScale, contrast, readableFont } = accessibilityPreferences;
+  document.documentElement.style.fontSize = `${textScale}%`;
+  document.body.style.setProperty("--accessibility-font-scale", String(textScale / 100));
+  document.body.style.setProperty("--accessibility-contrast", String(contrast / 100));
   document.body.classList.toggle("accessible-font", readableFont);
-  document.body.classList.toggle("high-contrast", highContrast);
-  textScaleButtons.forEach((button) => {
-    button.setAttribute("aria-pressed", String(Number(button.dataset.textScale) === textScale));
-  });
-  readableFontToggle.setAttribute("aria-pressed", String(readableFont));
-  highContrastToggle.setAttribute("aria-pressed", String(highContrast));
+  document.body.classList.toggle("accessible-contrast", contrast > 100);
+  textSizeRange.value = String(textScale);
+  textSizeValue.value = `${textScale}%`;
+  textSizeValue.textContent = `${textScale}%`;
+  contrastRange.value = String(contrast);
+  contrastValue.value = `${contrast}%`;
+  contrastValue.textContent = `${contrast}%`;
+  readableFontToggle.checked = readableFont;
 }
 
 function saveAccessibilityPreferences() {
@@ -250,15 +266,15 @@ function setBookingPending(isPending) {
   dictationButton.disabled = busy || bookingPending;
 }
 
-function showQuickReplies(labels) {
+function showQuickReplies(labels, actions = []) {
   const replies = labels.filter((label) => typeof label === "string" && label.trim());
   if (!replies.length) {
     hideQuickReplies();
     return;
   }
   quickReplies.hidden = false;
-  quickReplies.innerHTML = replies.map((label) =>
-    `<button type="button" class="quick-reply-chip" data-reply="${escapeHtml(label)}">${escapeHtml(label)}</button>`
+  quickReplies.innerHTML = replies.map((label, index) =>
+    `<button type="button" class="quick-reply-chip" data-reply="${escapeHtml(label)}"${actions[index] ? ` data-reply-action="${escapeHtml(actions[index])}"` : ""}>${escapeHtml(label)}</button>`
   ).join("");
 }
 
@@ -407,6 +423,7 @@ function resetInterface() {
   expandedBanner.hidden = true;
   resultCount.hidden = true;
   hideQuickReplies();
+  quickStarts.hidden = false;
   results.hidden = false;
   resultsMode = "placeholder";
   results.className = "results-state";
@@ -577,6 +594,12 @@ function markConfirmationStep() {
 
 function renderBookingPending() {
   const name = currentBooking.practitioner.name;
+  const phone = currentBooking.contactPhone || currentBooking.practitioner.phone;
+  const voiceLanguage = languageCode(currentBooking.practitioner.languages?.[0]) || "en";
+  const escalationMessage = (bookingCallScripts[voiceLanguage] || bookingCallScripts.en)
+    .replaceAll("{name}", name)
+    .replaceAll("{city}", currentRequest.location || "");
+  const phoneDigits = phone?.replace(/\D/g, "");
   bookingTracking.hidden = false;
   bookingTracking.innerHTML = `
     <h4>${escapeHtml(copy.bookingPendingTitle.replace("{name}", name))}</h4>
@@ -587,6 +610,12 @@ function renderBookingPending() {
       <button type="button" data-booking-action="accept">${escapeHtml(copy.bookingAccept)}</button>
       <button type="button" data-booking-action="decline">${escapeHtml(copy.bookingDecline)}</button>
     </div>
+    ${currentBooking.escalated && phoneDigits ? `
+      <div class="booking-actions escalation-contact">
+        <a class="whatsapp-action" href="https://wa.me/${escapeHtml(phoneDigits)}?text=${encodeURIComponent(escalationMessage)}" target="_blank" rel="noopener noreferrer">${escapeHtml(copy.bookingWhatsapp)}</a>
+        <a href="tel:${escapeHtml(phone)}">${escapeHtml(copy.bookingCallPractitioner)}</a>
+      </div>
+    ` : ""}
   `;
 }
 
@@ -706,6 +735,7 @@ async function startBooking(index, slotStart) {
       status: data.status,
       escalated: false,
       practitioner: data.practitioner,
+      contactPhone: data.practitioner.phone,
       slotStart: data.slot_start,
     };
     renderBookingPending();
@@ -758,6 +788,7 @@ async function escalateCurrentBooking() {
       {},
     );
     currentBooking.escalated = data.escalated;
+    currentBooking.contactPhone = data.contact_phone;
     renderBookingPending();
     speakEscalation(data.voice_language);
   } catch {
@@ -968,7 +999,7 @@ function showGpsBlockedMessage(reason = "") {
   renderNoPractitioners(copy.gpsBlocked, false, false);
 }
 
-async function submitMessage(text) {
+async function submitMessage(text, displayText = text) {
   if (!text.trim() || busy) return;
   const submittedText = text.trim();
   if (currentBooking && currentBooking.status !== "pending") {
@@ -983,9 +1014,11 @@ async function submitMessage(text) {
   }
   activeMatches = [];
   input.value = "";
+  input.placeholder = copy.placeholder;
   stopDictation();
   if (securityBlocked) {
-    addMessage(submittedText, "user");
+    addMessage(displayText, "user");
+    quickStarts.hidden = true;
     hideQuickReplies();
     addMessage(
       copy.gpsBlocked,
@@ -996,7 +1029,8 @@ async function submitMessage(text) {
     );
     return;
   }
-  addMessage(submittedText, "user");
+  addMessage(displayText, "user");
+  quickStarts.hidden = true;
   hideQuickReplies();
   const typedNoForPendingSwitch =
     currentRequest.status === "pending_context_switch"
@@ -1029,7 +1063,7 @@ async function submitMessage(text) {
     }
 
     if (Array.isArray(data.quick_replies) && data.quick_replies.length) {
-      showQuickReplies(data.quick_replies);
+      showQuickReplies(data.quick_replies, data.quick_reply_actions || []);
     } else {
       hideQuickReplies();
     }
@@ -1077,7 +1111,8 @@ async function submitMessage(text) {
     if (data.missing_questions?.length) {
       const question = data.missing_questions[0];
       if (!data.chat_message) addMessage(question.question, "bot");
-      results.textContent = question.question;
+      results.hidden = true;
+      results.textContent = "";
       if (question.field === "delay" && !data.quick_replies?.length) {
         showQuickReplies([
           copy.quickImmediate,
@@ -1100,6 +1135,52 @@ async function submitMessage(text) {
   }
 }
 
+function detectCityFromGps() {
+  if (!navigator.geolocation) {
+    addMessage(copy.gpsUnsupported, "bot");
+    return;
+  }
+  addMessage(copy.locationGpsWaiting, "bot");
+  navigator.geolocation.getCurrentPosition(
+    async ({ coords }) => {
+      try {
+        const query = new URLSearchParams({
+          lat: String(coords.latitude),
+          lon: String(coords.longitude),
+        });
+        const response = await fetch(
+          `${API_BASE}/api/location/reverse-geocode?${query.toString()}`,
+        );
+        if (!response.ok) throw new Error(`Location lookup failed (${response.status})`);
+        const place = await response.json();
+        if (typeof place.city !== "string" || !place.city.trim()) {
+          throw new Error("Location lookup returned no city");
+        }
+        const address = place.address || place.city;
+        const displayText = copy.locationDetected.replace("{address}", address);
+        void submitMessage(place.city, displayText);
+      } catch {
+        addMessage(copy.locationGpsError, "bot");
+        input.placeholder = copy.locationPlaceholder;
+        input.focus();
+      }
+    },
+    (error) => {
+      const message = error.code === error.PERMISSION_DENIED
+        ? copy.gpsDenied
+        : error.code === error.POSITION_UNAVAILABLE
+          ? copy.gpsUnavailable
+          : error.code === error.TIMEOUT
+            ? copy.gpsTimeout
+            : copy.gpsError;
+      addMessage(message, "bot");
+      input.placeholder = copy.locationPlaceholder;
+      input.focus();
+    },
+    { enableHighAccuracy: true, timeout: 35000, maximumAge: 60000 },
+  );
+}
+
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   submitMessage(input.value);
@@ -1116,7 +1197,19 @@ quickReplies.addEventListener("click", (event) => {
   if (!button) return;
 
   const reply = button.dataset.reply;
+  const action = button.dataset.replyAction;
   hideQuickReplies();
+  if (action === "detect_location") {
+    quickStarts.hidden = true;
+    detectCityFromGps();
+    return;
+  }
+  if (action === "enter_location") {
+    quickStarts.hidden = true;
+    input.placeholder = copy.locationPlaceholder;
+    input.focus();
+    return;
+  }
   if ([
     "Non, c'est pour moi",
     "Non, c’est pour moi",
@@ -1139,7 +1232,7 @@ quickReplies.addEventListener("click", (event) => {
 
 resetButton.addEventListener("click", resetAll);
 
-document.querySelector(".quick-starts").addEventListener("click", (event) => {
+quickStarts.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-quick-start]");
   if (!button || busy) return;
   const prompt = copy.quickStartPrompts[button.dataset.quickStart];
@@ -1157,21 +1250,37 @@ ecoToggle.addEventListener("click", () => {
   renderEcoToggle();
 });
 
-textScaleButtons.forEach((button) => {
-  button.addEventListener("click", () => {
-    accessibilityPreferences.textScale = Number(button.dataset.textScale);
-    saveAccessibilityPreferences();
-  });
-});
-
-readableFontToggle.addEventListener("click", () => {
-  accessibilityPreferences.readableFont = !accessibilityPreferences.readableFont;
+textSizeRange.addEventListener("input", () => {
+  accessibilityPreferences.textScale = Number(textSizeRange.value);
   saveAccessibilityPreferences();
 });
 
-highContrastToggle.addEventListener("click", () => {
-  accessibilityPreferences.highContrast = !accessibilityPreferences.highContrast;
+contrastRange.addEventListener("input", () => {
+  accessibilityPreferences.contrast = Number(contrastRange.value);
   saveAccessibilityPreferences();
+});
+
+readableFontToggle.addEventListener("change", () => {
+  accessibilityPreferences.readableFont = readableFontToggle.checked;
+  saveAccessibilityPreferences();
+});
+
+accessibilityReset.addEventListener("click", () => {
+  accessibilityPreferences = { textScale: 100, contrast: 100, readableFont: false };
+  saveAccessibilityPreferences();
+});
+
+document.addEventListener("click", (event) => {
+  if (accessibilityMenu.open && !accessibilityMenu.contains(event.target)) {
+    accessibilityMenu.open = false;
+  }
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && accessibilityMenu.open) {
+    accessibilityMenu.open = false;
+    accessibilityMenu.querySelector("summary").focus();
+  }
 });
 
 dictationButton.addEventListener("pointerdown", (event) => {

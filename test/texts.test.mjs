@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const source = await readFile(new URL("../public/texts.js", import.meta.url), "utf8");
+const appSource = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+const htmlSource = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
 const { texts } = await import(
   `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`,
 );
@@ -15,6 +17,8 @@ test("quick-start, eco, appointment and handover copy exists in every locale", (
     "accessibilityMenu",
     "accessibilityOptions",
     "textSize",
+    "contrastReadability",
+    "accessibilityReset",
     "textSmaller",
     "textStandard",
     "textLarger",
@@ -31,6 +35,12 @@ test("quick-start, eco, appointment and handover copy exists in every locale", (
     "liaisonTitle",
     "liaisonDisclaimer",
     "liaisonOriginal",
+    "locationGpsWaiting",
+    "locationDetected",
+    "locationGpsError",
+    "locationPlaceholder",
+    "bookingWhatsapp",
+    "bookingCallPractitioner",
   ];
 
   for (const [locale, copy] of Object.entries(texts)) {
@@ -43,4 +53,13 @@ test("quick-start, eco, appointment and handover copy exists in every locale", (
       `${locale} must define every quick-start prompt`,
     );
   }
+});
+
+test("location actions, escalation links and accessibility sliders are wired", () => {
+  assert.match(htmlSource, /id="text-size-range"[^>]*min="90"[^>]*max="140"[^>]*step="5"/);
+  assert.match(htmlSource, /id="contrast-range"[^>]*min="100"[^>]*max="150"[^>]*step="10"/);
+  assert.match(appSource, /\/api\/location\/reverse-geocode\?/);
+  assert.match(appSource, /timeout: 35000/);
+  assert.match(appSource, /https:\/\/wa\.me\//);
+  assert.match(appSource, /href="tel:\$\{escapeHtml\(phone\)\}"/);
 });

@@ -28,6 +28,31 @@ def test_missing_location_and_delay_add_questions() -> None:
     assert request.specialty == "pediatrics"
 
 
+def test_missing_city_is_requested_before_other_fields_with_gps_actions() -> None:
+    service = IntakeService(MockProvider())
+    request, _, metadata = asyncio.run(service.process("Mon enfant a de la fièvre"))
+
+    assert metadata["status"] == "location_confirmation"
+    assert metadata["chat_message"] == "Où vous trouvez-vous actuellement ?"
+    assert metadata["quick_replies"] == [
+        "📍 Détecter ma position",
+        "✍️ Saisir ma ville",
+    ]
+    assert metadata["quick_reply_actions"] == ["detect_location", "enter_location"]
+
+
+def test_language_reply_acknowledges_language_while_city_is_missing() -> None:
+    service = IntakeService(MockProvider())
+    initial, _, _ = asyncio.run(service.process("My child has a fever"))
+    updated, _, metadata = asyncio.run(service.process("Français", initial))
+
+    assert updated.preferred_language == "fr"
+    assert metadata["chat_message"] == (
+        "C'est noté pour français. Où vous trouvez-vous actuellement ?"
+    )
+    assert metadata["quick_reply_actions"] == ["detect_location", "enter_location"]
+
+
 @pytest.mark.parametrize(
     ("message", "language"),
     [
@@ -209,7 +234,8 @@ def test_delay_quick_replies_follow_conversation_language(
     expected_replies: list[str],
 ) -> None:
     service = IntakeService(MockProvider())
-    _, _, metadata = asyncio.run(service.process(message))
+    previous = IntakeResult(location="Lisbonne", country="Portugal")
+    _, _, metadata = asyncio.run(service.process(message, previous))
     assert metadata["quick_replies"] == expected_replies
 
 

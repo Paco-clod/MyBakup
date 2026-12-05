@@ -38,18 +38,19 @@
         <details class="accessibility-menu">
           <summary class="accessibility-menu-toggle" aria-label="Ouvrir les options d’accessibilité" data-i18n-aria-label="accessibilityMenu">Aa</summary>
           <div class="accessibility-controls" role="group" aria-label="Options d’accessibilité" data-i18n-aria-label="accessibilityOptions">
-            <div class="text-size-controls" role="group" aria-label="Taille du texte" data-i18n-aria-label="textSize">
-              <button type="button" data-text-scale="0.9" aria-pressed="false" aria-label="Réduire le texte" data-i18n-aria-label="textSmaller">A−</button>
-              <button type="button" data-text-scale="1" aria-pressed="true" aria-label="Taille standard" data-i18n-aria-label="textStandard">A</button>
-              <button type="button" data-text-scale="1.12" aria-pressed="false" aria-label="Agrandir le texte" data-i18n-aria-label="textLarger">A+</button>
-              <button type="button" data-text-scale="1.25" aria-pressed="false" aria-label="Très grand texte" data-i18n-aria-label="textLargest">A++</button>
-            </div>
-            <button id="readable-font-toggle" class="accessibility-toggle" type="button" aria-pressed="false" data-i18n-aria-label="readableFont">
+            <label class="accessibility-range">
+              <span><span data-i18n="textSize">Taille du texte</span><output id="text-size-value" for="text-size-range">100%</output></span>
+              <input id="text-size-range" type="range" min="90" max="140" step="5" value="100" aria-label="Taille du texte" data-i18n-aria-label="textSize">
+            </label>
+            <label class="accessibility-range">
+              <span><span data-i18n="contrastReadability">Contraste & lisibilité</span><output id="contrast-value" for="contrast-range">100%</output></span>
+              <input id="contrast-range" type="range" min="100" max="150" step="10" value="100" aria-label="Contraste et lisibilité" data-i18n-aria-label="contrastReadability">
+            </label>
+            <label class="readable-font-control">
+              <input id="readable-font-toggle" type="checkbox">
               <span data-i18n="readableFont">Aa Police lisible</span>
-            </button>
-            <button id="high-contrast-toggle" class="accessibility-toggle" type="button" aria-pressed="false" data-i18n-aria-label="highContrast">
-              <span data-i18n="highContrast">◐ Contraste +</span>
-            </button>
+            </label>
+            <button id="accessibility-reset" class="accessibility-reset" type="button" data-i18n="accessibilityReset">Réinitialiser</button>
           </div>
         </details>
         <label class="language-picker">

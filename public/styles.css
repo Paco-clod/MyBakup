@@ -175,9 +175,39 @@ a { color: inherit; }
   background: var(--surface);
   box-shadow: 0 8px 24px rgba(20, 32, 44, 0.16);
 }
-.text-size-controls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.text-size-controls button,
-.accessibility-toggle {
+.accessibility-range {
+  display: grid;
+  gap: 5px;
+  color: var(--text);
+  font-size: 13px;
+}
+.accessibility-range > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.accessibility-range output {
+  color: var(--primary);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.accessibility-range input[type="range"] {
+  width: 100%;
+  min-height: 28px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+.readable-font-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+.readable-font-control input { accent-color: var(--primary); }
+.accessibility-reset {
   min-height: 38px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -187,8 +217,7 @@ a { color: inherit; }
   font-weight: 700;
   cursor: pointer;
 }
-.text-size-controls button[aria-pressed="true"],
-.accessibility-toggle[aria-pressed="true"] {
+.accessibility-reset:hover {
   border-color: var(--primary);
   background: #FFF1EA;
   color: #7A2E0B;
@@ -648,7 +677,10 @@ a { color: inherit; }
 .booking-tracking p { margin: 6px 0; line-height: 1.5; font-size: 13px; }
 .booking-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .booking-actions button,
+.booking-actions a,
 .gps-retry-btn {
+  display: inline-flex;
+  align-items: center;
   min-height: 40px;
   border: 1px solid #B8C9D8;
   border-radius: 9px;
@@ -659,6 +691,12 @@ a { color: inherit; }
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
+  text-decoration: none;
+}
+.booking-actions .whatsapp-action {
+  border-color: #168A52;
+  background: #168A52;
+  color: #FFFFFF;
 }
 .booking-actions button:first-child { border-color: var(--primary); background: var(--primary); color: #FFFFFF; }
 .booking-payment-notice { border-left: 3px solid var(--primary); padding-left: 10px; }
@@ -1315,4 +1353,18 @@ body .assistant-title { font-size: calc(22px * var(--accessibility-font-scale)) 
 body .reassurance-card h3 { font-size: calc(25px * var(--accessibility-font-scale)) !important; }
 @media (max-width: 560px) {
   body .assistant-title { font-size: calc(18px * var(--accessibility-font-scale)) !important; }
+}
+
+body.accessible-contrast { filter: contrast(var(--accessibility-contrast, 1)); }
+body.accessible-contrast :is(
+  .card,
+  .practitioner-card,
+  .composer-box,
+  .quick-reply-chip,
+  .quick-starts button,
+  .booking-actions button,
+  .accessibility-controls
+) {
+  outline: 1px solid currentColor;
+  outline-offset: -1px;
 }

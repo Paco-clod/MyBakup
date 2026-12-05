@@ -1,7 +1,11 @@
+import asyncio
 from datetime import datetime
 
+import httpx
+import pytest
 from fastapi.testclient import TestClient
 
+import app.main as main_module
 from app.main import app, available_appointment_slots
 from app.schemas import Practitioner
 
@@ -29,6 +33,93 @@ def test_health_and_practitioner_routes() -> None:
     response = client.get("/api/practitioners")
     assert response.status_code == 200
     assert len(response.json()) >= 80
+
+
+def test_intake_location_question_exposes_localized_quick_action_ids() -> None:
+    response = client.post(
+        "/api/intake",
+        json={"message": "My child has a fever and needs a doctor."},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "location_confirmation"
+    assert body["quick_replies"] == [
+        "📍 Detect my location",
+        "✍️ Enter my city",
+    ]
+    assert body["quick_reply_actions"] == ["detect_location", "enter_location"]
+
+
+def test_reverse_geocode_uses_nearest_local_city_when_nominatim_is_offline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class OfflineClient:
+        def __init__(self, **_: object) -> None:
+            pass
+
+        async def __aenter__(self) -> "OfflineClient":
+            return self
+
+        async def __aexit__(self, *_: object) -> None:
+            return None
+
+        async def get(self, *_: object, **__: object) -> None:
+            raise httpx.ConnectError("offline")
+
+    monkeypatch.setattr(main_module.httpx, "AsyncClient", OfflineClient)
+    location = asyncio.run(main_module.reverse_geocode_location(51.5074, -0.1278))
+
+    assert location == {
+        "city": "Londres",
+        "address": "Londres",
+        "country": "Royaume-Uni",
+        "fallback": "true",
+    }
+
+
+def test_reverse_geocode_normalizes_nominatim_city_to_referential_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class NominatimResponse:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict[str, object]:
+            return {
+                "display_name": "Barcelona, Spain",
+                "address": {"city": "Barcelona", "country": "Spain"},
+            }
+
+    class NominatimClient:
+        def __init__(self, **_: object) -> None:
+            pass
+
+        async def __aenter__(self) -> "NominatimClient":
+            return self
+
+        async def __aexit__(self, *_: object) -> None:
+            return None
+
+        async def get(self, *_: object, **__: object) -> NominatimResponse:
+            return NominatimResponse()
+
+    monkeypatch.setattr(main_module.httpx, "AsyncClient", NominatimClient)
+    location = asyncio.run(main_module.reverse_geocode_location(41.3874, 2.1686))
+
+    assert location == {
+        "city": "Barcelone",
+        "address": "Barcelona, Spain",
+        "country": "Spain",
+        "fallback": "false",
+    }
+
+
+def test_primary_and_secondary_demo_practitioners_have_configured_phones() -> None:
+    practitioners = {item["id"]: item for item in client.get("/api/practitioners").json()}
+
+    assert practitioners["pt-1"]["phone"] == "+33605837368"
+    assert practitioners["pt-2"]["phone"] == "+33605514194"
 
 
 def test_static_page_is_served_with_gzip_compression() -> None:
@@ -298,6 +389,7 @@ def test_booking_confirmation_and_sla_escalation_never_charge_before_acceptance(
     assert escalated.status_code == 200
     assert escalated.json()["escalated"] is True
     assert escalated.json()["payment_due"] is False
+    assert escalated.json()["contact_phone"] == practitioner["phone"]
     assert client.post(f"/api/bookings/{booking['id']}/escalate").status_code == 409
 
     accepted = client.post(
