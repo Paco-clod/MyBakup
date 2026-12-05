@@ -23,8 +23,9 @@ npm test
 - `POST /api/match` avec `{ "request": {...} }`
 - `GET /api/practitioners`
 
-Toutes les données patients et praticiens utilisées sont fictives. Aucune donnée n'est envoyée à un service externe.
+Les données patients et praticiens utilisées pour la démonstration sont fictives. En mode fallback local, l'extraction reste sur le backend; si le provider Mistral est activé, le texte de la demande est transmis à l'API Mistral.
 
 ## Documentation technique
 
 - [Dossier technique AI Matching](docs/DOSSIER_TECHNIQUE_IA_MATCHING.md)
+- [Guide de soutenance — questions techniques du jury](docs/GUIDE_SOUTENANCE_QUESTIONS_JURY.md)
