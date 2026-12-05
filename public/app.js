@@ -17,6 +17,9 @@ const dictationButton = document.querySelector("#voice-btn");
 const ecoToggle = document.querySelector("#eco-toggle");
 const ecoToggleLabel = document.querySelector("#eco-toggle-label");
 const ecoStatusBadge = document.querySelector("#eco-status-badge");
+const readableFontToggle = document.querySelector("#readable-font-toggle");
+const highContrastToggle = document.querySelector("#high-contrast-toggle");
+const textScaleButtons = [...document.querySelectorAll("[data-text-scale]")];
 
 let currentRequest = {};
 let busy = false;
@@ -36,6 +39,44 @@ let currentBookingIndex = -1;
 let bookingCreationPending = false;
 let bookingPending = false;
 let ecoMode = false;
+
+function loadAccessibilityPreferences() {
+  const defaults = { textScale: 1, readableFont: false, highContrast: false };
+  try {
+    const saved = JSON.parse(localStorage.getItem("mybakup-accessibility") || "{}");
+    const supportedScales = [0.9, 1, 1.12, 1.25];
+    return {
+      textScale: supportedScales.includes(saved.textScale) ? saved.textScale : defaults.textScale,
+      readableFont: saved.readableFont === true,
+      highContrast: saved.highContrast === true,
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+let accessibilityPreferences = loadAccessibilityPreferences();
+
+function renderAccessibilityPreferences() {
+  const { textScale, readableFont, highContrast } = accessibilityPreferences;
+  document.body.style.setProperty("--accessibility-font-scale", String(textScale));
+  document.body.classList.toggle("accessible-font", readableFont);
+  document.body.classList.toggle("high-contrast", highContrast);
+  textScaleButtons.forEach((button) => {
+    button.setAttribute("aria-pressed", String(Number(button.dataset.textScale) === textScale));
+  });
+  readableFontToggle.setAttribute("aria-pressed", String(readableFont));
+  highContrastToggle.setAttribute("aria-pressed", String(highContrast));
+}
+
+function saveAccessibilityPreferences() {
+  try {
+    localStorage.setItem("mybakup-accessibility", JSON.stringify(accessibilityPreferences));
+  } catch {
+    // Apply preferences for this page even when persistent storage is unavailable.
+  }
+  renderAccessibilityPreferences();
+}
 
 function loadEcoMode() {
   try {
@@ -154,6 +195,7 @@ function languageCode(value) {
 
 ecoMode = loadEcoMode();
 document.body.classList.toggle("eco-mode", ecoMode);
+renderAccessibilityPreferences();
 applyLocale(locale);
 document.querySelector("#initial-message").textContent = copy.initialMessage;
 
@@ -1113,6 +1155,23 @@ ecoToggle.addEventListener("click", () => {
     // Keep the current mode active for this page even if storage is unavailable.
   }
   renderEcoToggle();
+});
+
+textScaleButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    accessibilityPreferences.textScale = Number(button.dataset.textScale);
+    saveAccessibilityPreferences();
+  });
+});
+
+readableFontToggle.addEventListener("click", () => {
+  accessibilityPreferences.readableFont = !accessibilityPreferences.readableFont;
+  saveAccessibilityPreferences();
+});
+
+highContrastToggle.addEventListener("click", () => {
+  accessibilityPreferences.highContrast = !accessibilityPreferences.highContrast;
+  saveAccessibilityPreferences();
 });
 
 dictationButton.addEventListener("pointerdown", (event) => {

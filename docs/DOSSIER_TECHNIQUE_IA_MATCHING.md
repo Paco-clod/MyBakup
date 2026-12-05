@@ -252,16 +252,27 @@ Le service de démonstration fonctionne sans serveur GPU dédié et ne facture p
 ressource IA lorsque le mode local est activé. Ce constat décrit cette configuration
 de démonstration et non le coût d'un futur service de production.
 
-### 3. Accessibilité numérique — RGAA / WCAG
+### 3. Accessibilité universelle et inclusion — RGAA / WCAG AA
 
-Le formulaire conserve une hiérarchie visuelle lisible, une navigation clavier, des
-libellés accessibles et des réponses rapides pour limiter la saisie. La dictée utilise
-la Web Speech API si le navigateur la prend en charge; le traitement vocal dépend de
+Le menu d'accessibilité du header conserve les choix dans `localStorage` :
+
+- quatre paliers de texte A−, A, A+ et A++ (90 %, 100 %, 112 % et 125 %), appliqués
+  aux tailles typographiques sans fixer la largeur des colonnes; le contenu peut
+  revenir à la ligne et la grille garde ses règles responsives;
+- une police système de lecture (Verdana / Trebuchet MS) avec interlignage 1,65 et
+  espacement des lettres de 0,02 em, sans téléchargement d'une police distante;
+- un thème de contraste renforcé avec texte noir sur fond blanc, bordures noires et
+  focus clavier orange entouré d'un repère noir;
+- un lien d'évitement vers la demande, les régions `aria-live` du chat et des résultats,
+  des commandes utilisables au clavier et la prise en charge de
+  `prefers-reduced-motion`.
+
+Les combinaisons de texte noir/blanc et certaines couleurs de l'interface sont
+contrôlées par `scripts/check_contrast.py`, notamment celles visées au niveau AAA
+(ratio 7:1). Ce script ne couvre pas toutes les combinaisons, états, navigateurs ni
+critères du RGAA/WCAG et ne vaut pas audit ni certification. La dictée repose sur la
+Web Speech API si le navigateur la prend en charge; son traitement vocal dépend de
 l'implémentation du navigateur et n'est pas garanti localement sur tous les appareils.
-Le contrôle des contrastes est automatisable avec `scripts/check_contrast.py`.
-Les préférences système `prefers-reduced-motion` et le mode Éco suppriment les
-animations non essentielles. Ces mesures ne constituent pas, à elles seules, une
-certification RGAA/WCAG.
 
 ### 4. Éthique, sécurité et Privacy-by-Design (RGPD)
 

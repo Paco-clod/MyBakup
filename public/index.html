@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
+  <a class="skip-link" href="#request-area" data-i18n="skipToRequest">Aller directement à la demande</a>
   <header class="site-header">
     <nav class="main-nav" aria-label="Navigation principale" data-i18n-aria-label="navAria">
       <a class="brand brand-logo" href="/" aria-label="MyBakup, accueil">
@@ -34,6 +35,23 @@
           <span id="eco-toggle-label" data-i18n="ecoToggle">🌱 Eco</span>
           <span id="eco-status-badge" class="eco-status-badge" aria-hidden="true" hidden>✓</span>
         </button>
+        <details class="accessibility-menu">
+          <summary class="accessibility-menu-toggle" aria-label="Ouvrir les options d’accessibilité" data-i18n-aria-label="accessibilityMenu">Aa</summary>
+          <div class="accessibility-controls" role="group" aria-label="Options d’accessibilité" data-i18n-aria-label="accessibilityOptions">
+            <div class="text-size-controls" role="group" aria-label="Taille du texte" data-i18n-aria-label="textSize">
+              <button type="button" data-text-scale="0.9" aria-pressed="false" aria-label="Réduire le texte" data-i18n-aria-label="textSmaller">A−</button>
+              <button type="button" data-text-scale="1" aria-pressed="true" aria-label="Taille standard" data-i18n-aria-label="textStandard">A</button>
+              <button type="button" data-text-scale="1.12" aria-pressed="false" aria-label="Agrandir le texte" data-i18n-aria-label="textLarger">A+</button>
+              <button type="button" data-text-scale="1.25" aria-pressed="false" aria-label="Très grand texte" data-i18n-aria-label="textLargest">A++</button>
+            </div>
+            <button id="readable-font-toggle" class="accessibility-toggle" type="button" aria-pressed="false" data-i18n-aria-label="readableFont">
+              <span data-i18n="readableFont">Aa Police lisible</span>
+            </button>
+            <button id="high-contrast-toggle" class="accessibility-toggle" type="button" aria-pressed="false" data-i18n-aria-label="highContrast">
+              <span data-i18n="highContrast">◐ Contraste +</span>
+            </button>
+          </div>
+        </details>
         <label class="language-picker">
           <span aria-hidden="true">🌐</span>
           <span class="sr-only" data-i18n="chooseLanguage">Choisir la langue</span>
@@ -68,13 +86,13 @@
         </ol>
 
         <div class="assistant-grid">
-          <section class="assistant-card chat-card" aria-labelledby="chat-heading">
+          <section id="request-area" class="assistant-card chat-card" aria-labelledby="chat-heading" tabindex="-1">
             <div class="card-heading">
               <h3 id="chat-heading" data-i18n="chatHeading">Votre demande</h3>
               <button id="reset-button" class="reset-button" type="button" data-i18n="reset">↻ Nouvelle demande</button>
             </div>
 
-            <div id="chat-messages" class="messages" aria-live="polite" aria-relevant="additions">
+            <div id="chat-messages" class="messages" role="log" aria-live="polite" aria-relevant="additions" aria-atomic="false">
               <p class="message bot" id="initial-message"></p>
             </div>
 
@@ -137,7 +155,7 @@
             <div id="emergency" class="emergency-banner" role="alert" hidden></div>
             <div id="expanded" class="expanded-note" hidden></div>
             <section id="booking-tracking" class="booking-tracking" aria-live="polite" hidden></section>
-            <div id="results" class="results-state" aria-live="polite">
+            <div id="results" class="results-state" role="status" aria-live="polite" aria-atomic="true">
               La liste apparaîtra après l’analyse de votre demande.
             </div>
           </section>

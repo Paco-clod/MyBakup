@@ -25,7 +25,13 @@ npm test
 
 Les données patients et praticiens utilisées pour la démonstration sont fictives. En mode fallback local, l'extraction reste sur le backend; si le provider Mistral est activé, le texte de la demande est transmis à l'API Mistral.
 
+## Accessibilité et sobriété
+
+Le menu `Aa` permet de choisir une taille de texte (A− à A++), une police de lecture et un contraste renforcé; les préférences sont conservées dans le navigateur. Le lien d’évitement clavier, les annonces `aria-live`, le mode Éco-Roaming sombre et la prise en charge du mouvement réduit complètent ces aides. Elles améliorent l’usage, mais ne constituent pas une certification complète RGAA/WCAG.
+
 ## Documentation technique
 
 - [Dossier technique AI Matching](docs/DOSSIER_TECHNIQUE_IA_MATCHING.md)
 - [Guide de soutenance — questions techniques du jury](docs/GUIDE_SOUTENANCE_QUESTIONS_JURY.md)
+
+Vérification ciblée des contrastes : `python scripts/check_contrast.py`.

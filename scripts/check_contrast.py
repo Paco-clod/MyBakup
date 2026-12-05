@@ -23,11 +23,24 @@ def main() -> None:
         ("focus / surface", "#005FCC", "#FFFFFF"),
         ("emergency / emergency-light", "#B42318", "#FFF1F0"),
         ("emergency text / emergency-light", "#7A271A", "#FFF1F0"),
+        ("high contrast text AAA", "#000000", "#FFFFFF"),
+        ("high contrast accent AAA", "#7A2700", "#FFFFFF"),
+        ("eco primary text", "#F8FAFC", "#1E293B"),
+        ("eco secondary text", "#CBD5E1", "#0F172A"),
     ]
+    failed = False
     for label, first, second in pairs:
         ratio = contrast(first, second)
-        threshold = 3.0 if label.startswith("accent") else 4.5
-        print(f"{label}: {first} sur {second} = {ratio:.2f}:1 ({'OK' if ratio >= threshold else 'NON'})")
+        threshold = (
+            7.0 if "AAA" in label else
+            3.0 if label.startswith("accent") else
+            4.5
+        )
+        passed = ratio >= threshold
+        failed |= not passed
+        print(f"{label}: {first} sur {second} = {ratio:.2f}:1 ({'OK' if passed else 'NON'})")
+    if failed:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

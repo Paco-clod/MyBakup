@@ -29,6 +29,7 @@ body {
   min-width: 360px;
   background: var(--page);
   color: var(--text);
+  font-size: calc(16px * var(--accessibility-font-scale, 1));
   font-family: "Inter", "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -46,6 +47,20 @@ a { color: inherit; }
   white-space: nowrap;
   border: 0;
 }
+
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 10px 14px;
+  transform: translateY(-160%);
+  border-radius: 6px;
+  background: #FFFFFF;
+  color: #17212B;
+  font-weight: 700;
+}
+.skip-link:focus { transform: translateY(0); }
 
 .site-header {
   position: sticky;
@@ -126,6 +141,57 @@ a { color: inherit; }
 .nav-actions {
   justify-content: flex-end;
   gap: 10px;
+}
+
+.accessibility-menu { position: relative; }
+.accessibility-menu > summary {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--navy);
+  padding: 0 11px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.accessibility-menu > summary::-webkit-details-marker { display: none; }
+.accessibility-controls {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 70;
+  width: min(300px, calc(100vw - 24px));
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(20, 32, 44, 0.16);
+}
+.text-size-controls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.text-size-controls button,
+.accessibility-toggle {
+  min-height: 38px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.text-size-controls button[aria-pressed="true"],
+.accessibility-toggle[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: #FFF1EA;
+  color: #7A2E0B;
 }
 
 .language-picker {
@@ -909,7 +975,8 @@ textarea:focus-visible {
   .nav-links.open { display: flex; }
   .nav-link:hover::after, .nav-link.active::after { display: none; }
   .nav-actions { display: flex; grid-column: 3; justify-content: flex-end; }
-  .nav-actions > :not(.eco-toggle) { display: none; }
+  .nav-actions > :not(.eco-toggle):not(.accessibility-menu) { display: none; }
+  .accessibility-controls { right: -48px; }
   .assistant-grid {
     grid-template-columns: 1fr;
     width: 100%;
@@ -1070,4 +1137,182 @@ body.eco-mode .eco-toggle.is-active {
   background-color: #1E293B !important;
   border-color: #3B6B45 !important;
   color: #B7F7C1 !important;
+}
+
+body.accessible-font,
+body.accessible-font * {
+  font-family: Verdana, "Trebuchet MS", Arial, sans-serif !important;
+  letter-spacing: 0.02em !important;
+}
+body.accessible-font :is(p, li, a, button, input, select, textarea, .message, .meta, .explanation) {
+  line-height: 1.65 !important;
+}
+
+body.high-contrast {
+  --primary: #7A2700;
+  --primary-hover: #5C1D00;
+  --navy: #000000;
+  --footer: #000000;
+  --page: #FFFFFF;
+  --surface: #FFFFFF;
+  --text: #000000;
+  --muted: #333333;
+  --border: #000000;
+  background: #FFFFFF !important;
+  color: #000000 !important;
+}
+body.high-contrast * { color: #000000 !important; }
+body.high-contrast button,
+body.high-contrast input,
+body.high-contrast select,
+body.high-contrast textarea,
+body.high-contrast summary {
+  background: #FFFFFF !important;
+  border: 2px solid #000000 !important;
+}
+body.high-contrast main,
+body.high-contrast .assistant-section,
+body.high-contrast .assistant-container,
+body.high-contrast .messages,
+body.high-contrast .results-state,
+body.high-contrast .site-header,
+body.high-contrast .assistant-card,
+body.high-contrast .journey li,
+body.high-contrast .practitioner-card,
+body.high-contrast .composer-box,
+body.high-contrast .quick-starts button,
+body.high-contrast .quick-reply-chip,
+body.high-contrast .booking-tracking,
+body.high-contrast .teleconsult-card,
+body.high-contrast .expanded-note,
+body.high-contrast .accessibility-controls,
+body.high-contrast .accessibility-menu > summary {
+  background: #FFFFFF !important;
+  color: #000000 !important;
+  border: 2px solid #000000 !important;
+}
+body.high-contrast .site-footer,
+body.high-contrast .copyright {
+  background: #000000 !important;
+  color: #FFFFFF !important;
+}
+body.high-contrast .site-footer a,
+body.high-contrast .site-footer p,
+body.high-contrast .site-footer h2 {
+  color: #FFFFFF !important;
+}
+body.high-contrast a,
+body.high-contrast .nav-link,
+body.high-contrast .assistant-title span,
+body.high-contrast .reassurance-card h3 span {
+  color: #7A2700 !important;
+  text-decoration: underline;
+}
+body.high-contrast .button-primary,
+body.high-contrast .select-practitioner,
+body.high-contrast .composer-send-btn,
+body.high-contrast .score,
+body.high-contrast .cancel-alert,
+body.high-contrast .emergency-call-btn {
+  background: #000000 !important;
+  color: #FFFFFF !important;
+  border: 2px solid #000000 !important;
+}
+body.high-contrast .button-primary *,
+body.high-contrast .select-practitioner *,
+body.high-contrast .composer-send-btn *,
+body.high-contrast .score *,
+body.high-contrast .cancel-alert *,
+body.high-contrast .emergency-call-btn * {
+  color: #FFFFFF !important;
+}
+body.high-contrast .message.bot,
+body.high-contrast .message.user,
+body.high-contrast .spoken-language,
+body.high-contrast .spoken-language.speaks-requested,
+body.high-contrast .spoken-language.does-not-speak-requested {
+  background: #FFFFFF !important;
+  color: #000000 !important;
+  border: 2px solid #000000 !important;
+}
+body.high-contrast .spoken-language .language-match-badge {
+  background: #FFFFFF !important;
+  color: #000000 !important;
+  border: 1px solid #000000 !important;
+}
+body.high-contrast .emergency-banner {
+  background: #FFFFFF !important;
+  color: #000000 !important;
+  border: 3px solid #000000 !important;
+}
+body.high-contrast .emergency-phrase,
+body.high-contrast .liaison-card,
+body.high-contrast .appointment-slots button {
+  background: #FFFFFF !important;
+  color: #000000 !important;
+  border: 2px solid #000000 !important;
+}
+body.high-contrast button:focus-visible,
+body.high-contrast a:focus-visible,
+body.high-contrast input:focus-visible,
+body.high-contrast select:focus-visible,
+body.high-contrast textarea:focus-visible,
+body.high-contrast summary:focus-visible {
+  outline: 3px solid #F26522 !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 2px #000000 !important;
+}
+body.high-contrast.eco-mode,
+body.high-contrast.eco-mode main,
+body.high-contrast.eco-mode .assistant-section,
+body.high-contrast.eco-mode .assistant-container {
+  background: #FFFFFF !important;
+  color: #000000 !important;
+}
+body.high-contrast.eco-mode * { color: #000000 !important; }
+body.high-contrast.eco-mode .button-primary *,
+body.high-contrast.eco-mode .select-practitioner *,
+body.high-contrast.eco-mode .composer-send-btn *,
+body.high-contrast.eco-mode .score *,
+body.high-contrast.eco-mode .cancel-alert *,
+body.high-contrast.eco-mode .emergency-call-btn *,
+body.high-contrast.eco-mode .site-footer,
+body.high-contrast.eco-mode .copyright,
+body.high-contrast.eco-mode .site-footer a,
+body.high-contrast.eco-mode .site-footer p,
+body.high-contrast.eco-mode .site-footer h2 {
+  color: #FFFFFF !important;
+}
+body.high-contrast.eco-mode a,
+body.high-contrast.eco-mode .assistant-title span,
+body.high-contrast.eco-mode .reassurance-card h3 span {
+  color: #7A2700 !important;
+}
+
+body {
+  --accessibility-font-scale: 1;
+}
+body :is(.nav-link, .language-picker select, .message, .emergency-banner) {
+  font-size: calc(14px * var(--accessibility-font-scale)) !important;
+}
+body :is(.button, .journey li, .composer-textarea, .reassurance-subtitle, .reassurance-list li, .spoken-language, .score, .booking-tracking p, .teleconsult-card p, .meta, .footer-grid section:first-child p, .footer-grid h2, .footer-grid a) {
+  font-size: calc(13px * var(--accessibility-font-scale)) !important;
+}
+body :is(.journey b, .reset-button, .quick-starts button, .result-count, .badge, .other-languages, .booking-actions button, .criterion-row, .explanation, .appointment-slots button, .disclaimer, .copyright) {
+  font-size: calc(12px * var(--accessibility-font-scale)) !important;
+}
+body .quick-reply-chip { font-size: calc(12.5px * var(--accessibility-font-scale)) !important; }
+body :is(.quick-starts, .language-match-badge, .slot-caption, .eco-status-badge, .eco-badge) {
+  font-size: calc(11px * var(--accessibility-font-scale)) !important;
+}
+body :is(.eco-toggle, .accessibility-menu > summary) {
+  font-size: calc(12px * var(--accessibility-font-scale)) !important;
+}
+body .privacy-notice { font-size: calc(10px * var(--accessibility-font-scale)) !important; }
+body :is(.card-heading h3, .practitioner-name) { font-size: calc(16px * var(--accessibility-font-scale)) !important; }
+body :is(.booking-tracking h4, .teleconsult-card h3) { font-size: calc(15px * var(--accessibility-font-scale)) !important; }
+body .assistant-title { font-size: calc(22px * var(--accessibility-font-scale)) !important; }
+body .reassurance-card h3 { font-size: calc(25px * var(--accessibility-font-scale)) !important; }
+@media (max-width: 560px) {
+  body .assistant-title { font-size: calc(18px * var(--accessibility-font-scale)) !important; }
 }
