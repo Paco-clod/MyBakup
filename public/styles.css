@@ -334,8 +334,8 @@ a { color: inherit; }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin: 0 0 8px;
+  gap: 8px;
+  margin: 0 0 10px;
   color: var(--muted);
   font-size: 11px;
 }
@@ -344,9 +344,9 @@ a { color: inherit; }
   border-radius: 999px;
   background: #FFFFFF;
   color: #40515F;
-  padding: 5px 9px;
+  padding: 6px 12px;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
 }
 .quick-starts button:hover { border-color: var(--primary); color: var(--primary); }
@@ -705,6 +705,109 @@ a { color: inherit; }
 .eco-mode *::before,
 .eco-mode *::after { animation: none !important; scroll-behavior: auto !important; transition: none !important; box-shadow: none !important; }
 .eco-mode .site-header { box-shadow: none; }
+.eco-mode {
+  --page: #0F172A;
+  --surface: #1E293B;
+  --text: #F8FAFC;
+  --navy: #F8FAFC;
+  --muted: #CBD5E1;
+  --border: #334155;
+  --footer: #0B1120;
+  color-scheme: dark;
+  background: #0F172A;
+  color: #F8FAFC;
+}
+.eco-mode .site-header,
+.eco-mode .assistant-card,
+.eco-mode .journey li,
+.eco-mode .composer-box,
+.eco-mode .reset-button,
+.eco-mode .quick-starts button,
+.eco-mode .quick-reply-chip,
+.eco-mode .booking-actions button,
+.eco-mode .gps-retry-btn,
+.eco-mode .menu-toggle,
+.eco-mode .nav-links {
+  background: #1E293B;
+  border-color: #334155;
+  color: #F8FAFC;
+}
+.eco-mode .assistant-section,
+.eco-mode .assistant-container,
+.eco-mode .messages,
+.eco-mode .results-state {
+  background: #0F172A;
+  color: #F8FAFC;
+}
+.eco-mode .nav-link,
+.eco-mode .language-picker,
+.eco-mode .language-picker select,
+.eco-mode .card-heading h3,
+.eco-mode .reassurance-list li,
+.eco-mode .composer-textarea,
+.eco-mode .composer-icon-btn,
+.eco-mode .meta,
+.eco-mode .criterion-row,
+.eco-mode .explanation {
+  color: #F8FAFC;
+}
+.eco-mode .card-heading,
+.eco-mode .journey li,
+.eco-mode .practitioner-card,
+.eco-mode .explanation {
+  border-color: #334155;
+}
+.eco-mode .message.bot,
+.eco-mode .spoken-language,
+.eco-mode .emergency-phrase {
+  background: #334155;
+  color: #F8FAFC;
+}
+.eco-mode .message.user,
+.eco-mode .score { background: #334155; color: #F8FAFC; }
+.eco-mode .spoken-language { border-color: #475569; }
+.eco-mode .spoken-language.speaks-requested {
+  background: #12352B;
+  border-color: #237A50;
+  color: #A6F4C5;
+}
+.eco-mode .spoken-language.does-not-speak-requested {
+  background: #3A2D16;
+  border-color: #8A641F;
+  color: #FEDF89;
+}
+.eco-mode .booking-tracking,
+.eco-mode .teleconsult-card {
+  background: #1E293B;
+  border-color: #334155;
+  color: #F8FAFC;
+}
+.eco-mode .expanded-note,
+.eco-mode .liaison-card {
+  background: #1E293B;
+  color: #F8FAFC;
+}
+.eco-mode .appointment-slots button {
+  background: #183629;
+  border-color: #326B4D;
+  color: #C6F6D5;
+}
+.eco-mode .emergency-banner {
+  background: #3B1D25;
+  border-color: #7F3440;
+  color: #FECACA;
+}
+.eco-mode .emergency-phrase { background: #1E293B; }
+.eco-mode .composer-textarea::placeholder { color: #94A3B8; }
+.eco-mode .composer-icon-btn:hover { background: #334155; color: #F8FAFC; }
+.eco-mode .quick-reply-chip { border-color: #F26522; color: #FF9B6B; }
+.eco-mode .bar { background: #334155; }
+.eco-mode .eco-toggle,
+.eco-mode .eco-toggle[aria-pressed="true"] {
+  background: #1E293B;
+  border-color: #3B6B45;
+  color: #B7F7C1;
+}
 
 .loading { display: inline-flex; align-items: center; gap: 8px; }
 .loading::before { content: ""; width: 14px; height: 14px; border: 2px solid #CCD3D8; border-top-color: var(--primary); border-radius: 50%; animation: spin .8s linear infinite; }

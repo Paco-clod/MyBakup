@@ -63,6 +63,13 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === "GET" && url.pathname === "/favicon.ico") {
+    const favicon = path.join(publicDir, "assets", "mybakup_logo.png");
+    res.writeHead(200, { "Content-Type": "image/png" });
+    fs.createReadStream(favicon).pipe(res);
+    return;
+  }
+
   const requested = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
   const file = path.join(publicDir, requested);
   if (!file.startsWith(publicDir) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
