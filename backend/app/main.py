@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.booking_store import (
@@ -39,6 +40,7 @@ from app.schemas import (
 )
 
 app = FastAPI(title="MyBakup Backend", version="0.1.0")
+PUBLIC_DIR = Path(__file__).resolve().parents[2] / "public"
 app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
     CORSMiddleware,
@@ -371,6 +373,11 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon() -> FileResponse:
+    """Expose le logo comme favicon sur les navigateurs qui le demandent."""
+    return FileResponse(PUBLIC_DIR / "assets" / "mybakup_logo.png", media_type="image/png")
+
+
 # Les fichiers statiques sont montés après les routes API afin qu'ils ne masquent aucune API.
-PUBLIC_DIR = Path(__file__).resolve().parents[2] / "public"
 app.mount("/", StaticFiles(directory=PUBLIC_DIR, html=True), name="public")

@@ -15,6 +15,8 @@ const resetButton = document.querySelector("#reset-button");
 const languageSelect = document.querySelector("#language-select");
 const dictationButton = document.querySelector("#voice-btn");
 const ecoToggle = document.querySelector("#eco-toggle");
+const ecoToggleLabel = document.querySelector("#eco-toggle-label");
+const ecoStatusBadge = document.querySelector("#eco-status-badge");
 
 let currentRequest = {};
 let busy = false;
@@ -34,6 +36,23 @@ let currentBookingIndex = -1;
 let bookingCreationPending = false;
 let bookingPending = false;
 let ecoMode = false;
+
+function loadEcoMode() {
+  try {
+    return localStorage.getItem("mybakup-eco-mode") === "true";
+  } catch {
+    return false;
+  }
+}
+
+function renderEcoToggle() {
+  ecoToggle.classList.toggle("is-active", ecoMode);
+  ecoToggle.setAttribute("aria-pressed", String(ecoMode));
+  ecoToggleLabel.textContent = ecoMode ? copy.ecoToggleActive : copy.ecoToggle;
+  ecoStatusBadge.hidden = !ecoMode;
+  document.querySelector('meta[name="theme-color"]')
+    .setAttribute("content", ecoMode ? "#0F172A" : "#FFFFFF");
+}
 
 const speechLocaleByLanguage = {
   fr: "fr-FR",
@@ -89,6 +108,7 @@ function applyLocale(nextLocale, syncSelector = true) {
     const value = copy[element.dataset.i18n];
     if (typeof value === "string") element.textContent = value;
   });
+  renderEcoToggle();
   document.querySelectorAll("[data-i18n-aria-label]").forEach((element) => {
     const value = copy[element.dataset.i18nAriaLabel];
     if (typeof value === "string") element.setAttribute("aria-label", value);
@@ -132,6 +152,8 @@ function languageCode(value) {
   )?.[0] || null;
 }
 
+ecoMode = loadEcoMode();
+document.body.classList.toggle("eco-mode", ecoMode);
 applyLocale(locale);
 document.querySelector("#initial-message").textContent = copy.initialMessage;
 
@@ -1085,8 +1107,12 @@ document.querySelector(".quick-starts").addEventListener("click", (event) => {
 ecoToggle.addEventListener("click", () => {
   ecoMode = !ecoMode;
   document.body.classList.toggle("eco-mode", ecoMode);
-  ecoToggle.setAttribute("aria-pressed", String(ecoMode));
-  addMessage(ecoMode ? copy.ecoEnabled : copy.ecoDisabled, "bot");
+  try {
+    localStorage.setItem("mybakup-eco-mode", String(ecoMode));
+  } catch {
+    // Keep the current mode active for this page even if storage is unavailable.
+  }
+  renderEcoToggle();
 });
 
 dictationButton.addEventListener("pointerdown", (event) => {

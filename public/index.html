@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#FFFFFF">
-  <link rel="icon" type="image/png" href="/assets/mybakup_logo.png">
+  <link rel="icon" type="image/png" href="/assets/mybakup_logo.png" />
   <link rel="apple-touch-icon" href="/assets/mybakup_logo.png">
   <title>MyBakup — Trouver un médecin</title>
   <link rel="stylesheet" href="/styles.css">
@@ -30,8 +30,9 @@
       </div>
 
       <div class="nav-actions">
-        <button id="eco-toggle" class="eco-toggle" type="button" aria-pressed="false" data-i18n="ecoToggle">
-          🌱 Eco
+        <button id="eco-toggle" class="eco-toggle" type="button" aria-pressed="false">
+          <span id="eco-toggle-label" data-i18n="ecoToggle">🌱 Eco</span>
+          <span id="eco-status-badge" class="eco-status-badge" aria-hidden="true" hidden>✓</span>
         </button>
         <label class="language-picker">
           <span aria-hidden="true">🌐</span>

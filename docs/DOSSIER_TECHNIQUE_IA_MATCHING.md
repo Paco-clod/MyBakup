@@ -237,8 +237,11 @@ Mistral n'est pas configuré ou échoue.
 
 L'interface repose sur du HTML, CSS et JavaScript natifs, sans framework front-end
 lourd. Les polices distantes ne sont pas chargées; le navigateur utilise les polices
-système. Le mode Éco-Roaming réduit animations, transitions et ombres et fait passer
-la structuration des demandes par le fournisseur local. Le pied de page annonce un
+système. Le bouton Éco conserve le choix dans `localStorage`, bascule une palette sombre
+OLED (fond `#0F172A`, surfaces `#1E293B`) et désactive animations, transitions et
+ombres; il n'ajoute pas de message de statut dans le chat médical. Chaque requête
+d'intake transmet silencieusement `eco_mode=true`, ce qui fait passer la
+structuration des demandes par le fournisseur local. Le pied de page annonce un
 budget de transfert inférieur à 120 Ko gzip pour la page et ses ressources de première
 partie. La somme gzip mesurée des ressources servies (HTML, CSS, JavaScript,
 traductions et logo) est de 85 691 octets dans cette version; le middleware gzip

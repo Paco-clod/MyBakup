@@ -700,6 +700,20 @@ a { color: inherit; }
 .liaison-card p { margin: 5px 0; }
 .eco-toggle { border: 1px solid #C7DCCB; border-radius: 999px; background: #F4FAF4; color: #315E3A; padding: 8px 11px; font: inherit; font-size: 12px; cursor: pointer; }
 .eco-toggle[aria-pressed="true"] { background: #DCEEDC; }
+.eco-toggle { display: inline-flex; align-items: center; gap: 7px; }
+.eco-status-badge {
+  display: inline-grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 50%;
+  background: #2E7D32;
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 800;
+}
+.eco-status-badge[hidden] { display: none; }
+.eco-toggle.is-active { border-color: #2E7D32; background: #E5F5E7; color: #1B5E20; }
 .eco-badge { margin: 0; padding: 12px 16px; border-top: 1px solid rgba(255,255,255,.12); color: #C9D2DB; text-align: center; font-size: 11px; }
 .eco-mode *,
 .eco-mode *::before,
@@ -951,4 +965,109 @@ textarea:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+}
+
+body.eco-mode {
+  background-color: #0F172A !important;
+  color: #F8FAFC !important;
+  color-scheme: dark;
+}
+body.eco-mode main,
+body.eco-mode .assistant-section,
+body.eco-mode .assistant-container,
+body.eco-mode .messages,
+body.eco-mode .results-state {
+  background-color: #0F172A !important;
+  color: #F8FAFC !important;
+}
+body.eco-mode .topbar,
+body.eco-mode .site-header,
+body.eco-mode .card,
+body.eco-mode .assistant-card,
+body.eco-mode .step-pill,
+body.eco-mode .journey li,
+body.eco-mode .practitioner-card,
+body.eco-mode .composer-box,
+body.eco-mode .reset-button,
+body.eco-mode .quick-starts button,
+body.eco-mode .quick-reply-chip,
+body.eco-mode .booking-tracking,
+body.eco-mode .teleconsult-card,
+body.eco-mode .expanded-note,
+body.eco-mode .booking-actions button,
+body.eco-mode .gps-retry-btn,
+body.eco-mode .spoken-language,
+body.eco-mode .nav-links {
+  background-color: #1E293B !important;
+  color: #F8FAFC !important;
+  border-color: #334155 !important;
+  box-shadow: none !important;
+}
+body.eco-mode .message.bot {
+  background-color: #334155 !important;
+  color: #F8FAFC !important;
+}
+body.eco-mode .composer-textarea,
+body.eco-mode input,
+body.eco-mode select {
+  background-color: transparent !important;
+  color: #F8FAFC !important;
+}
+body.eco-mode .muted,
+body.eco-mode p,
+body.eco-mode li,
+body.eco-mode .meta,
+body.eco-mode .criterion-row,
+body.eco-mode .explanation {
+  color: #CBD5E1 !important;
+}
+body.eco-mode *,
+body.eco-mode *::before,
+body.eco-mode *::after {
+  animation: none !important;
+  transition: none !important;
+  box-shadow: none !important;
+}
+body.eco-mode .card-heading,
+body.eco-mode .journey li,
+body.eco-mode .practitioner-card,
+body.eco-mode .explanation {
+  border-color: #334155 !important;
+}
+body.eco-mode .nav-link,
+body.eco-mode .language-picker,
+body.eco-mode .language-picker select,
+body.eco-mode .card-heading h3,
+body.eco-mode .composer-icon-btn,
+body.eco-mode .composer-textarea {
+  color: #F8FAFC !important;
+}
+body.eco-mode .message.user,
+body.eco-mode .score {
+  background-color: #334155 !important;
+  color: #F8FAFC !important;
+}
+body.eco-mode .emergency-banner {
+  background-color: #3B1D25 !important;
+  border-color: #7F3440 !important;
+  color: #FECACA !important;
+}
+body.eco-mode .spoken-language.speaks-requested {
+  background-color: #12352B !important;
+  color: #A6F4C5 !important;
+}
+body.eco-mode .spoken-language.does-not-speak-requested {
+  background-color: #3A2D16 !important;
+  color: #FEDF89 !important;
+}
+body.eco-mode .appointment-slots button {
+  background-color: #183629 !important;
+  border-color: #326B4D !important;
+  color: #C6F6D5 !important;
+}
+body.eco-mode .eco-toggle,
+body.eco-mode .eco-toggle.is-active {
+  background-color: #1E293B !important;
+  border-color: #3B6B45 !important;
+  color: #B7F7C1 !important;
 }
