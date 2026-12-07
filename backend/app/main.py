@@ -31,7 +31,7 @@ from app.intake.service import (
 )
 from app.matching.engine import MatchingEngine
 from app.practitioner_store import load_practitioners
-from app.referentials import load_cities
+from app.referentials import load_cities, resolve_covered_location
 from app.schemas import (
     AppointmentSlot,
     BookingCreateRequest,
@@ -137,10 +137,18 @@ async def reverse_geocode_location(latitude: float, longitude: float) -> dict[st
             None,
         )
         if city_name:
+            address_text = str(payload.get("display_name", city_name))
+            detected_country = str(address.get("country", ""))
+            covered_city, country, service_area = resolve_covered_location(
+                str(city_name), detected_country, address_text
+            )
             return {
-                "city": _canonical_city(city_name),
-                "address": payload.get("display_name", city_name),
-                "country": address.get("country", ""),
+                "city": covered_city or _canonical_city(city_name),
+                "detected_city": str(city_name),
+                "address": address_text,
+                "country": detected_country or country,
+                "detected_country": detected_country,
+                "service_area": service_area or "",
                 "fallback": "false",
             }
     except (httpx.HTTPError, ValueError, TypeError):
@@ -150,8 +158,11 @@ async def reverse_geocode_location(latitude: float, longitude: float) -> dict[st
     city_data = load_cities()[city]
     return {
         "city": city,
+        "detected_city": city,
         "address": city,
         "country": str(city_data["country"]),
+        "detected_country": str(city_data["country"]),
+        "service_area": "",
         "fallback": "true",
     }
 
@@ -199,6 +210,10 @@ async def intake(payload: IntakeRequest) -> dict[str, object]:
         reset=payload.reset,
         gps_verified=payload.gps_verified,
         gps_coords=payload.gps_coords or payload.coords,
+        detected_city=payload.detected_city,
+        detected_country=payload.detected_country,
+        detected_address=payload.detected_address,
+        interface_language=payload.interface_language,
     )
     detected_language = result.detected_language or "fr"
     language = (
@@ -256,6 +271,7 @@ async def intake(payload: IntakeRequest) -> dict[str, object]:
         "action": observability.get("action"),
         "quick_replies": quick_replies,
         "quick_reply_actions": observability.get("quick_reply_actions", []),
+        "service_area": observability.get("service_area"),
         "chat_message": observability.get("chat_message"),
         "results_status_message": observability.get("results_status_message"),
         "practitioners": observability.get("practitioners"),
@@ -393,12 +409,32 @@ def request_booking(payload: BookingCreateRequest) -> dict[str, object]:
         "payment_due": False,
         "practitioner": booking.practitioner,
         "slot_start": booking.slot_start,
+        "automation_events": booking.automation_events,
+        "dispatch_mode": "demo_simulation",
+    }
+
+
+@app.get("/api/bookings/{booking_id}")
+def booking_status(booking_id: str) -> dict[str, object]:
+    """Expose l'état et la timeline serveur de la réservation."""
+    booking = get_booking(booking_id)
+    if booking is None:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    return {
+        "id": booking.id,
+        "status": booking.status,
+        "escalated": booking.escalated,
+        "practitioner": booking.practitioner,
+        "slot_start": booking.slot_start,
+        "contact_phone": booking.practitioner.phone,
+        "automation_events": booking.automation_events,
+        "dispatch_mode": "demo_simulation",
     }
 
 
 @app.post("/api/bookings/{booking_id}/escalate")
 def escalate_booking_sla(booking_id: str) -> dict[str, object]:
-    """Marque l'escalade vocale simulée après dépassement du SLA."""
+    """Enregistre la relance WhatsApp Business et l'appel automatisé de démonstration."""
     booking = get_booking(booking_id)
     if booking is None:
         raise HTTPException(status_code=404, detail="Booking not found")
@@ -417,6 +453,8 @@ def escalate_booking_sla(booking_id: str) -> dict[str, object]:
         "voice_language": booking.practitioner.languages[0]
         if booking.practitioner.languages
         else "en",
+        "automation_events": booking.automation_events,
+        "dispatch_mode": "demo_simulation",
     }
 
 

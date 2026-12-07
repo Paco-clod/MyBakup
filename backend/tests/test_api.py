@@ -72,8 +72,11 @@ def test_reverse_geocode_uses_nearest_local_city_when_nominatim_is_offline(
 
     assert location == {
         "city": "Londres",
+        "detected_city": "Londres",
         "address": "Londres",
         "country": "Royaume-Uni",
+        "detected_country": "Royaume-Uni",
+        "service_area": "",
         "fallback": "true",
     }
 
@@ -109,10 +112,71 @@ def test_reverse_geocode_normalizes_nominatim_city_to_referential_name(
 
     assert location == {
         "city": "Barcelone",
+        "detected_city": "Barcelona",
         "address": "Barcelona, Spain",
         "country": "Spain",
+        "detected_country": "Spain",
+        "service_area": "",
         "fallback": "false",
     }
+
+
+def test_reverse_geocode_maps_french_suburb_to_paris_coverage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class NominatimResponse:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict[str, object]:
+            return {
+                "display_name": "Pontoise, Val-d'Oise, Île-de-France, France",
+                "address": {
+                    "city": "Pontoise",
+                    "state": "Île-de-France",
+                    "country": "France",
+                },
+            }
+
+    class NominatimClient:
+        def __init__(self, **_: object) -> None:
+            pass
+
+        async def __aenter__(self) -> "NominatimClient":
+            return self
+
+        async def __aexit__(self, *_: object) -> None:
+            return None
+
+        async def get(self, *_: object, **__: object) -> NominatimResponse:
+            return NominatimResponse()
+
+    monkeypatch.setattr(main_module.httpx, "AsyncClient", NominatimClient)
+    location = asyncio.run(main_module.reverse_geocode_location(49.05, 2.1))
+
+    assert location["city"] == "Paris"
+    assert location["detected_city"] == "Pontoise"
+    assert location["address"] == "Pontoise, Val-d'Oise, Île-de-France, France"
+    assert location["country"] == "France"
+    assert location["service_area"] == "Pontoise / Paris"
+
+
+def test_intake_receives_reverse_geocoded_city_metadata() -> None:
+    response = client.post(
+        "/api/intake",
+        json={
+            "message": "Paris",
+            "detected_city": "Pontoise",
+            "detected_country": "France",
+            "detected_address": "Pontoise, Île-de-France, France",
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["intake"]["location"] == "Paris"
+    assert body["intake"]["country"] == "France"
+    assert body["service_area"] == "Pontoise / Paris"
 
 
 def test_primary_and_secondary_demo_practitioners_have_configured_phones() -> None:
@@ -384,12 +448,32 @@ def test_booking_confirmation_and_sla_escalation_never_charge_before_acceptance(
     assert booking["status"] == "pending"
     assert booking["sla_minutes"] == 10
     assert booking["payment_due"] is False
+    assert booking["dispatch_mode"] == "demo_simulation"
+    assert [event["type"] for event in booking["automation_events"]] == [
+        "push_email",
+        "sla_scheduled",
+    ]
 
     escalated = client.post(f"/api/bookings/{booking['id']}/escalate")
     assert escalated.status_code == 200
     assert escalated.json()["escalated"] is True
     assert escalated.json()["payment_due"] is False
     assert escalated.json()["contact_phone"] == practitioner["phone"]
+    assert escalated.json()["dispatch_mode"] == "demo_simulation"
+    assert [event["type"] for event in escalated.json()["automation_events"]] == [
+        "push_email",
+        "sla_scheduled",
+        "whatsapp_business",
+        "automated_voice_call",
+    ]
+    assert all(
+        event["status"] == "simulated"
+        for event in escalated.json()["automation_events"]
+        if event["type"] in {"push_email", "whatsapp_business", "automated_voice_call"}
+    )
+    refreshed = client.get(f"/api/bookings/{booking['id']}")
+    assert refreshed.status_code == 200
+    assert refreshed.json()["automation_events"] == escalated.json()["automation_events"]
     assert client.post(f"/api/bookings/{booking['id']}/escalate").status_code == 409
 
     accepted = client.post(
@@ -467,6 +551,22 @@ def test_english_intake_questions_follow_message_language() -> None:
     assert body["missing_questions"][0]["question"].startswith(
         "Would you like a practitioner who speaks English"
     )
+
+
+def test_explicit_header_language_controls_bot_interface_language() -> None:
+    response = client.post(
+        "/api/intake",
+        json={
+            "message": "I am in Lisbon and need a doctor.",
+            "interface_language": "fr",
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["detected_language"] == "fr"
+    assert body["status"] == "delay_confirmation"
+    assert body["chat_message"].startswith("Pour quand souhaitez-vous")
 
 
 def test_unsupported_city_is_reported_in_user_language_on_first_turn() -> None:

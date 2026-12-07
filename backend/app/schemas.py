@@ -88,6 +88,10 @@ class IntakeRequest(BaseModel):
     gps_verified: bool | None = None
     gps_coords: dict[str, float] | None = None
     coords: dict[str, float] | None = None
+    detected_city: str | None = None
+    detected_country: str | None = None
+    detected_address: str | None = None
+    interface_language: str | None = None
     eco_mode: bool = False
 
 

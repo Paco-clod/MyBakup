@@ -11,7 +11,12 @@ from jsonschema.exceptions import ValidationError
 
 from app.intake.mock_provider import MockProvider
 from app.practitioner_store import load_practitioners
-from app.referentials import load_cities, load_languages, load_motif_specialties
+from app.referentials import (
+    load_cities,
+    load_languages,
+    load_motif_specialties,
+    resolve_covered_location,
+)
 from app.schemas import IntakeResult
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -171,6 +176,8 @@ class MistralProvider:
                 location = city
                 country = details["country"]
                 break
+        if location:
+            location, country, _ = resolve_covered_location(location, country, message)
 
         if location not in cities:
             candidate = str(location).strip() if location else ""

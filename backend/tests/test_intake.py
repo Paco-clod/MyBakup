@@ -17,6 +17,46 @@ def test_emergency_guard_blocks_matching() -> None:
     assert "message" not in observability
 
 
+@pytest.mark.parametrize(
+    ("city", "message"),
+    [
+        ("Pontoise", "Je cherche un médecin à Pontoise"),
+        ("Cergy", "Je cherche un médecin à Cergy"),
+        ("Saint-Denis", "Je cherche un médecin à Saint-Denis, France"),
+    ],
+)
+def test_french_suburb_uses_paris_coverage_without_reasking_city(
+    city: str,
+    message: str,
+) -> None:
+    service = IntakeService(MockProvider())
+    request, _, observability = asyncio.run(
+        service.process(message)
+    )
+
+    assert request.location == "Paris"
+    assert request.country == "France"
+    assert "location" not in request.missing_fields
+    assert observability.get("service_area") == f"{city} / Paris"
+
+
+def test_detected_gps_city_and_country_are_applied_before_missing_fields() -> None:
+    service = IntakeService(MockProvider())
+    request, _, observability = asyncio.run(
+        service.process(
+            "Paris",
+            detected_city="Pontoise",
+            detected_country="France",
+            detected_address="Pontoise, Île-de-France, France",
+        )
+    )
+
+    assert request.location == "Paris"
+    assert request.country == "France"
+    assert "location" not in request.missing_fields
+    assert observability["service_area"] == "Pontoise / Paris"
+
+
 def test_missing_location_and_delay_add_questions() -> None:
     service = IntakeService(MockProvider())
     request, emergency_numbers, _ = asyncio.run(
@@ -48,7 +88,7 @@ def test_language_reply_acknowledges_language_while_city_is_missing() -> None:
 
     assert updated.preferred_language == "fr"
     assert metadata["chat_message"] == (
-        "C'est noté pour français. Où vous trouvez-vous actuellement ?"
+        "Noted: French. Where are you currently located?"
     )
     assert metadata["quick_reply_actions"] == ["detect_location", "enter_location"]
 
@@ -315,6 +355,34 @@ def test_english_message_gets_english_questions_independent_of_ui_locale() -> No
         "Would you like a practitioner who speaks English (the language of your message)"
     )
     assert metadata["quick_replies"][0] == "English"
+
+
+def test_consultation_language_does_not_change_french_conversation_language() -> None:
+    service = IntakeService(MockProvider())
+    initial, _, _ = asyncio.run(
+        service.process("Je suis à Lisbonne et je cherche un médecin.")
+    )
+    updated, _, metadata = asyncio.run(service.process("Portugais", initial))
+
+    assert updated.language == "pt"
+    assert updated.preferred_language == "pt"
+    assert updated.detected_language == "fr"
+    assert metadata["status"] == "delay_confirmation"
+    assert metadata["chat_message"].startswith("Pour quand souhaitez-vous")
+
+
+def test_explicit_interface_language_overrides_message_language_detection() -> None:
+    service = IntakeService(MockProvider())
+    result, _, metadata = asyncio.run(
+        service.process(
+            "I am in Lisbon and need a doctor today.",
+            interface_language="fr",
+        )
+    )
+
+    assert result.detected_language == "fr"
+    assert metadata["status"] == "language_confirmation"
+    assert metadata["chat_message"].startswith("Souhaitez-vous un praticien")
 
 
 @pytest.mark.parametrize("message", ["anglais", "english", "je veux l'anglais"])

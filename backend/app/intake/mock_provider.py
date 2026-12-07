@@ -8,7 +8,7 @@ from typing import Any
 import yaml
 
 from app.intake.provider import LLMProvider
-from app.referentials import load_cities, load_motif_specialties
+from app.referentials import load_cities, load_motif_specialties, resolve_covered_location
 from app.schemas import IntakeResult
 
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
@@ -295,6 +295,15 @@ class MockProvider(LLMProvider):
                 location = city
                 country = details["country"]
                 break
+        for suburb in ("Pontoise", "Cergy"):
+            if normalize(suburb) in value:
+                location = "Paris"
+                country = cities["Paris"]["country"]
+                break
+        if location:
+            location, country, _ = resolve_covered_location(
+                location, country, message
+            )
 
         language = previous.language
         language_confirmed = previous.language_confirmed

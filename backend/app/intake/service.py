@@ -14,7 +14,12 @@ from app.intake.mock_provider import MOCK_TRANSLATIONS
 from app.intake.provider import LLMProvider
 from app.observability import log_intake_event
 from app.practitioner_store import load_practitioners
-from app.referentials import load_cities, load_languages, load_specialties
+from app.referentials import (
+    load_cities,
+    load_languages,
+    load_specialties,
+    resolve_covered_location,
+)
 from app.schemas import IntakeResult
 
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
@@ -521,6 +526,9 @@ class IntakeService:
             aliases = [normalize(city), *[normalize(alias) for alias in details["aliases"]]]
             if any(alias in value for alias in aliases):
                 return city, details["country"]
+        for suburb in ("Pontoise", "Cergy"):
+            if normalize(suburb) in value:
+                return "Paris", load_cities()["Paris"]["country"]
         unknown_city = re.search(
             r"\b(?:in|at|to|à|a|en|em|bei|nach)\s+"
             r"([A-ZÀ-ÖØ-Þ][\wÀ-ÿ'’-]*(?:\s+[A-ZÀ-ÖØ-Þ][\wÀ-ÿ'’-]*)?)",
@@ -532,7 +540,11 @@ class IntakeService:
                 normalize(alias) for aliases in LANGUAGE_ALIASES.values() for alias in aliases
             }
             if normalize(city_name) not in language_terms:
-                return city_name, None
+                city_name, country, _ = resolve_covered_location(
+                    city_name,
+                    context=message,
+                )
+                return city_name, country
         return None, None
 
     def detect_relation(self, message: str) -> str | None:
@@ -563,18 +575,21 @@ class IntakeService:
         reset: bool = False,
         gps_verified: bool | None = None,
         gps_coords: dict[str, float] | None = None,
+        detected_city: str | None = None,
+        detected_country: str | None = None,
+        detected_address: str | None = None,
+        interface_language: str | None = None,
     ) -> tuple[IntakeResult, list[str], dict[str, Any]]:
         """Exécute garde-fou, fournisseur puis normalisation par les référentiels."""
         start = time.perf_counter()
         if reset:
             previous = None
-        detected_language = (
-            previous.detected_language
-            if gps_verified is not None and previous and previous.detected_language
-            else detect_message_language(message)
-            or (previous.detected_language if previous else None)
-            or "fr"
-        )
+        if interface_language in LANGUAGE_NAMES:
+            detected_language = interface_language
+        elif previous and previous.detected_language in LANGUAGE_NAMES:
+            detected_language = previous.detected_language
+        else:
+            detected_language = detect_message_language(message) or "fr"
         if previous:
             previous = previous.model_copy(update={"detected_language": detected_language})
         gps_blocked_message = GPS_BLOCKED_MESSAGES.get(
@@ -794,6 +809,31 @@ class IntakeService:
             return result, emergency_numbers, observability
 
         destination, destination_country = self.find_destination(message)
+        service_area = None
+        if detected_city:
+            destination, destination_country, service_area = resolve_covered_location(
+                detected_city,
+                detected_country,
+                detected_address or message,
+            )
+        elif destination and normalize(destination) == "paris":
+            suburb = next(
+                (name for name in ("Pontoise", "Cergy") if normalize(name) in normalize(message)),
+                None,
+            )
+            if suburb:
+                service_area = f"{suburb} / Paris"
+            else:
+                mentioned_city = re.search(
+                    r"\b(?:in|at|to|à|a|en|em|bei|nach)\s+"
+                    r"([A-ZÀ-ÖØ-Þ][\wÀ-ÿ'’-]*(?:\s+[A-ZÀ-ÖØ-Þ][\wÀ-ÿ'’-]*)?)",
+                    message,
+                )
+                if mentioned_city:
+                    _, _, service_area = resolve_covered_location(
+                        mentioned_city.group(1),
+                        context=message,
+                    )
 
         if (
             destination
@@ -870,14 +910,13 @@ class IntakeService:
 
         self.calls += 1
         result = await self.provider.extract(message, previous)
-        detected_language = (
-            result.detected_language
-            or detected_language
-        )
         message_language = (
             detected_language if detected_language in LANGUAGE_NAMES else "en"
         )
         result.detected_language = detected_language
+        if detected_city:
+            result.location = destination
+            result.country = destination_country
         if destination and not result.location:
             result.location = destination
             result.country = destination_country
@@ -914,6 +953,8 @@ class IntakeService:
             missing.append("language")
         result.missing_fields = missing
         observability = self._observability(start)
+        if service_area:
+            observability["service_area"] = service_area
         if "location" in missing:
             chat_message = LOCATION_QUESTIONS[message_language]
             if previous and selected_language:

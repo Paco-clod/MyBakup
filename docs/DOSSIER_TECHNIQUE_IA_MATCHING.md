@@ -47,6 +47,13 @@ le code linguistique synchronisé avec le sélecteur (`fr-FR`, `en-US`, `es-ES`,
 `it-IT`, `pt-PT`) et écrit directement dans le formulaire. Cette assistance reste
 locale côté navigateur pour la capture micro, gratuite et sans appel API applicatif.
 
+La langue détectée pour l'interface et la langue souhaitée pour le praticien sont
+deux champs distincts. La première demande fixe la langue des réponses du bot; un
+changement explicite du sélecteur du header peut la remplacer via `interface_language`.
+Choisir ensuite « Portugais » comme langue de consultation ne modifie que
+`preferred_language` / `language` pour le matching, sans retraduire les menus ou les
+réponses en cours.
+
 Lorsque la langue n'est pas explicitement choisie, les suggestions sont ordonnées
 comme suit : langue détectée dans le message, langue officielle du pays de
 destination issue de `cities.yaml`, puis les autres langues sans doublon. À
@@ -98,15 +105,14 @@ de téléconsultation, sans frais engagés.
 
 Les routes `POST /api/bookings`, `/api/bookings/{id}/escalate` et
 `/api/bookings/{id}/response` fournissent les états de démonstration. Le bouton
-« Simuler +10 min » déclenche l'état d'escalade et la Web Speech API prononce
-localement une consigne dans une langue déclarée par le praticien. Il s'agit d'une
-simulation audible dans le navigateur, pas d'un appel automatique ni d'une notification
-transmise au médecin. Après l'escalade, des liens `wa.me` et `tel:` permettent au
-voyageur de lancer volontairement une relance WhatsApp ou un appel vers les numéros de
-démonstration configurés par `SLA_ESCALATION_PHONE_PRIMARY` et
-`SLA_ESCALATION_PHONE_SECONDARY`. L'ouverture d'un lien n'envoie rien sans action de la
-personne. Les réservations sont conservées uniquement en mémoire et ne contiennent
-aucune donnée médicale du patient.
+« Simuler +10 min » enregistre côté backend les événements d'escalade WhatsApp Business
+et appel vocal automatisé destinés au numéro du praticien. Dans le prototype, ces
+événements sont explicitement simulés : aucun message ni appel n'est réellement envoyé.
+La Web Speech API prononce localement le script de démonstration dans le navigateur du
+jury; le patient ne voit aucun lien WhatsApp ou téléphone pour contacter le médecin.
+Les numéros de démonstration viennent de `SLA_ESCALATION_PHONE_PRIMARY` et
+`SLA_ESCALATION_PHONE_SECONDARY` et restent traités côté serveur. Les réservations sont
+conservées uniquement en mémoire et ne contiennent aucune donnée médicale du patient.
 
 Après acceptation, l'interface révèle le CTA de paiement et un récapitulatif
 préparatoire mutuelle. Aucun prestataire de paiement n'est configuré : le CTA
@@ -301,12 +307,28 @@ le consentement navigateur à la géolocalisation; la recherche externe implique
 transmission à Nominatim.
 
 La réservation est une simulation : le praticien doit confirmer avant que l'interface
-n'affiche l'étape de paiement, et aucun paiement n'est réellement exécuté. L'escalade
-SLA de 10 minutes est une simulation vocale dans le navigateur. Les liens WhatsApp et
-téléphone ouvrent de vrais clients/applications seulement après clic explicite; ils ne
-déclenchent pas de contact automatique. Les données et disponibilités de démonstration
-ne valent pas une promesse de prise en charge médicale réelle. Les deux horaires proposés sont des créneaux
-fictifs calculés à partir du champ de disponibilité de démonstration; ils ne reflètent
-pas un agenda praticien en temps réel. L'export `.ics` n'est proposé qu'après
-confirmation simulée. La fiche de liaison affiche le motif structuré d'origine et une
-traduction locale déterministe; elle ne constitue pas une traduction clinique certifiée.
+n'affiche l'étape de paiement, et aucun paiement n'est réellement exécuté. Le patient
+n'est jamais invité à contacter lui-même le praticien. Le tableau de bord de réservation
+reçoit du backend les événements d'automatisation : notification Push/Email T+0,
+programmation de l'échéance T+10, puis événements WhatsApp Business et appel vocal lors
+de l'action de démonstration. `booking_store.py` horodate ces actions, mais leur statut
+est explicitement `simulated` : aucun fournisseur n'est configuré et aucun message ni
+appel réel n'est émis. La synthèse `window.speechSynthesis` joue seulement le script de
+démonstration dans le navigateur du jury.
+
+En production, un ordonnanceur fiable (par exemple une file de tâches avec échéance)
+déclencherait la relance après 10 minutes si la réservation est toujours en attente.
+Un adaptateur serveur appellerait l'API WhatsApp Business (par exemple WhatsApp Cloud
+API) et l'API Twilio Voice pour créer l'appel. Twilio enverrait ensuite les webhooks de
+statut/réponse à des endpoints backend authentifiés et idempotents; ces événements
+mettraient à jour la réservation et sa timeline, que l'interface interrogerait via l'API
+de statut. Les secrets resteraient côté serveur, les numéros seraient validés et les
+tentatives journalisées sans motif médical. Il s'agit d'une architecture cible, pas
+d'une intégration active dans ce prototype.
+
+Les données et disponibilités de démonstration ne valent pas une promesse de prise en
+charge médicale réelle. Les deux horaires proposés sont des créneaux fictifs calculés
+à partir du champ de disponibilité de démonstration; ils ne reflètent pas un agenda
+praticien en temps réel. L'export `.ics` n'est proposé qu'après confirmation simulée.
+La fiche de liaison affiche le motif structuré d'origine et une traduction locale
+déterministe; elle ne constitue pas une traduction clinique certifiée.

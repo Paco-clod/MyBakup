@@ -677,7 +677,6 @@ a { color: inherit; }
 .booking-tracking p { margin: 6px 0; line-height: 1.5; font-size: 13px; }
 .booking-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .booking-actions button,
-.booking-actions a,
 .gps-retry-btn {
   display: inline-flex;
   align-items: center;
@@ -691,15 +690,43 @@ a { color: inherit; }
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  text-decoration: none;
-}
-.booking-actions .whatsapp-action {
-  border-color: #168A52;
-  background: #168A52;
-  color: #FFFFFF;
 }
 .booking-actions button:first-child { border-color: var(--primary); background: var(--primary); color: #FFFFFF; }
 .booking-payment-notice { border-left: 3px solid var(--primary); padding-left: 10px; }
+.booking-automation {
+  margin-top: 12px;
+  border: 1px solid #D5E2EC;
+  border-radius: 10px;
+  background: #FFFFFF;
+  padding: 12px;
+}
+.booking-automation h5 { margin: 0 0 8px; font-size: 13px; }
+.automation-timeline {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.automation-event {
+  border-left: 3px solid #8AA3B8;
+  padding: 7px 10px;
+  background: #F7FAFC;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.automation-event-simulated { border-left-color: #D97706; }
+.automation-event-scheduled { border-left-color: #2563EB; }
+.automation-disclaimer {
+  margin-top: 10px !important;
+  color: #526579;
+  font-size: 11px !important;
+}
+.booking-automation-status {
+  border-left: 3px solid #D97706;
+  padding-left: 10px;
+  font-weight: 700;
+}
 .teleconsult-card {
   margin: 12px 16px;
   border: 1px solid #B9D7F2;
@@ -895,6 +922,7 @@ a { color: inherit; }
   color: #FEDF89;
 }
 .eco-mode .booking-tracking,
+.eco-mode .booking-automation,
 .eco-mode .teleconsult-card {
   background: #1E293B;
   border-color: #334155;
@@ -1097,6 +1125,7 @@ body.eco-mode .reset-button,
 body.eco-mode .quick-starts button,
 body.eco-mode .quick-reply-chip,
 body.eco-mode .booking-tracking,
+body.eco-mode .booking-automation,
 body.eco-mode .teleconsult-card,
 body.eco-mode .expanded-note,
 body.eco-mode .booking-actions button,
@@ -1107,6 +1136,11 @@ body.eco-mode .nav-links {
   color: #F8FAFC !important;
   border-color: #334155 !important;
   box-shadow: none !important;
+}
+body.eco-mode .automation-event {
+  background: #0F172A !important;
+  color: #F8FAFC !important;
+  border-color: #64748B !important;
 }
 body.eco-mode .message.bot {
   background-color: #334155 !important;
@@ -1367,4 +1401,28 @@ body.accessible-contrast :is(
 ) {
   outline: 1px solid currentColor;
   outline-offset: -1px;
+}
+
+@media (max-width: 900px) {
+  .workspace-grid,
+  .main-grid,
+  .assistant-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 12px !important;
+    gap: 16px !important;
+  }
+  .workspace-grid > *,
+  .main-grid > *,
+  .assistant-grid > * {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  .steps-bar,
+  .journey {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
 }

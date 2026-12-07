@@ -1,6 +1,6 @@
 # Guide de soutenance — Questions techniques du jury
 
-Cette fiche décrit le fonctionnement réel du prototype MyBakup. Les praticiens et rendez-vous sont fictifs : la confirmation, l'escalade automatique et les paiements sont simulés. Après un clic volontaire, les liens de démonstration peuvent toutefois ouvrir WhatsApp ou le téléphone avec les numéros configurés.
+Cette fiche décrit le fonctionnement réel du prototype MyBakup. Les praticiens et rendez-vous sont fictifs : la confirmation, les événements d'escalade et les paiements sont simulés. Le patient ne contacte jamais lui-même le praticien depuis l'interface; aucun appel ni message WhatsApp réel n'est envoyé par ce prototype.
 
 ## 1. AI Intake hybride : Mistral AI et fallback déterministe
 
@@ -49,7 +49,7 @@ Cette fiche décrit le fonctionnement réel du prototype MyBakup. Les praticiens
 ## 5. Multilingue et reconnaissance vocale
 
 1. **Comment ça marche**  
-   Le backend essaie d'identifier la langue du message et prépare les clarifications correspondantes; le front synchronise les libellés, le sélecteur et la langue de dictée. La saisie vocale s'appuie sur l'API Web Speech lorsqu'elle est disponible, avec démarrage/arrêt au clic ou par appui long.
+   La langue du premier message détermine les réponses du bot et la langue UI peut être remplacée explicitement au sélecteur du header. La langue demandée pour le praticien reste un critère métier séparé : choisir « Portugais » pour le médecin ne traduit pas l'interface ni la réponse courante. La saisie vocale s'appuie sur l'API Web Speech lorsqu'elle est disponible, avec démarrage/arrêt au clic ou par appui long.
 2. **Fichiers, technologies et fonctions**  
    `public/texts.js` regroupe les traductions; `public/app.js` gère `SpeechRecognition || webkitSpeechRecognition`, les interactions vocales et la langue de reconnaissance; `backend/app/intake/service.py` détecte la langue et orchestre les messages. Mistral reçoit également une instruction de réponse dans la langue du message.
 3. **Pourquoi ce choix**  
@@ -60,13 +60,15 @@ Cette fiche décrit le fonctionnement réel du prototype MyBakup. Les praticiens
 ## 6. Réservation éthique et escalade SLA
 
 1. **Comment ça marche**  
-   Le parcours de démonstration crée une demande, permet de simuler l'escalade, puis l'acceptation ou le refus du praticien. Après escalade, la voix est simulée localement avec `speechSynthesis`; les actions WhatsApp et téléphone sont des liens `wa.me` et `tel:` activés uniquement par le voyageur. Après confirmation simulée, l'interface affiche une fiche de liaison et un export calendrier `.ics`. En cas de refus, elle peut proposer un autre praticien ou la téléconsultation.
+   Le backend crée la demande et enregistre une timeline T+0 (notification Push/Email en simulation), T+10 (échéance planifiée), puis les événements WhatsApp Business et appel vocal quand le jury déclenche l'escalade. Le navigateur joue uniquement une voix de démonstration locale. Les boutons d'acceptation et de refus sont des contrôles de démonstration; le patient n'a aucun lien d'appel ou de contact. Après confirmation simulée, l'interface affiche une fiche de liaison et un export calendrier `.ics`. En cas de refus, elle peut proposer un autre praticien ou la téléconsultation.
 2. **Fichiers, technologies et fonctions**  
-   `backend/app/booking_store.py` conserve l'état des réservations en mémoire; `backend/app/main.py` expose les routes de demande, d'escalade et de réponse; `backend/app/config.py` fournit `SLA_ESCALATION_PHONE_PRIMARY` et `SLA_ESCALATION_PHONE_SECONDARY`; `public/app.js` pilote les simulations, `window.speechSynthesis`, les liens WhatsApp/téléphone et le fichier `.ics` client. Les horaires sont construits avec `zoneinfo` et `tzdata`.
+   `backend/app/booking_store.py` conserve l'état et les événements horodatés en mémoire; `backend/app/main.py` expose les routes de création, de lecture de timeline, d'escalade et de réponse. `public/app.js` rafraîchit la timeline depuis l'API, déclenche la simulation et joue le script avec `window.speechSynthesis`; l'export `.ics` est généré côté client. Les horaires sont construits avec `zoneinfo` et `tzdata`.
 3. **Pourquoi ce choix**  
-   Le parcours distingue clairement la demande de la confirmation et présente le principe produit : aucune somme ne doit être encaissée avant confirmation du médecin. La confirmation, l'escalade vocale, l'agenda et le paiement sont simulés; les boutons ne font que lancer WhatsApp ou le téléphone après une action explicite, sans envoyer automatiquement une notification.
+   Le parcours distingue clairement la demande de la confirmation et présente le principe produit : aucune somme ne doit être encaissée avant confirmation du médecin. La confirmation, l'escalade, les notifications, l'agenda et le paiement sont simulés. Cette architecture supprime une action médicale demandée au patient et centralise les tentatives dans le backend. Le numéro du praticien et les secrets d'intégration restent côté serveur.
 4. **Réponse prête à l'oral**  
-   *« Le prototype démontre l'ordre éthique du parcours : demande, confirmation du praticien, puis seulement règlement. La voix est une simulation; les liens WhatsApp/tel ouvrent un contact uniquement au clic. Une mise en production nécessiterait un prestataire de paiement, une gestion fiable des disponibilités et un canal de notification opérationnel. »*
+   *« Le prototype montre une timeline d'automatisation gérée par le backend, mais n'envoie pas réellement de notification ni d'appel. En production, un ordonnanceur déclencherait Twilio Voice et WhatsApp Cloud API après le SLA; leurs webhooks signés mettraient à jour la réservation. Le patient n'aurait toujours pas à contacter le praticien. »*
+
+   **Flux cible en production :** à la création, le backend enregistre l'envoi initial et programme une tâche à T+10. Si la demande est toujours en attente, cette tâche appelle WhatsApp Cloud API pour livrer un modèle WhatsApp Business, puis Twilio Voice pour lancer l'appel robot avec les choix 1/2. Les webhooks Twilio de statut et de saisie DTMF sont vérifiés côté serveur, dédupliqués par identifiant fournisseur et enregistrés dans la timeline; la page récupère les mises à jour par `GET /api/bookings/{id}`. Le patient ne réalise aucune relance. Dans ce dépôt, ces envois sont seulement des événements `simulated`.
 
 ## 7. API et stack technique
 

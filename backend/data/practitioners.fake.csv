@@ -1,6 +1,6 @@
-id,name,specialty,languages,city,country,address,latitude,longitude,availability,experienceYears,availableToday,active,phone
-pt-1,Dr. Sofia Martins,pediatrics,Français|Portugais|Anglais,Lisbonne,Portugal,"Rua da Esperança, 12",38.728,-9.148,Aujourd'hui,14,true,true,+33605837368
-pt-2,Dr. Miguel Rocha,pediatrics,Portugais|Anglais,Lisbonne,Portugal,"Avenida de Roma, 40",38.7443,-9.1356,Demain,18,false,true,+33605514194
+id,name,specialty,languages,city,country,address,latitude,longitude,availability,experienceYears,availableToday,active
+pt-1,Dr. Sofia Martins,pediatrics,Français|Portugais|Anglais,Lisbonne,Portugal,"Rua da Esperança, 12",38.728,-9.148,Aujourd'hui,14,true,true
+pt-2,Dr. Miguel Rocha,pediatrics,Portugais|Anglais,Lisbonne,Portugal,"Avenida de Roma, 40",38.7443,-9.1356,Demain,18,false,true
 pt-3,Dr. Léa Bernard,general_practice,Français|Anglais|Portugais,Lisbonne,Portugal,"Praça das Flores, 8",38.7169,-9.1496,Aujourd'hui,9,true,true
 li-4,Dr. Fictif li-4,general_practice,Portugais|Anglais,Lisbonne,Portugal,Adresse fictive li-4,38.733454,-9.186799,Demain,6,false,true
 li-5,Dr. Fictif li-5,dermatology,Français|Portugais|Anglais,Lisbonne,Portugal,Adresse fictive li-5,38.736436,-9.100082,Demain,3,false,true

@@ -44,6 +44,8 @@ let currentBookingIndex = -1;
 let bookingCreationPending = false;
 let bookingPending = false;
 let ecoMode = false;
+let explicitInterfaceLanguage = null;
+let bookingStatusTimer = null;
 
 function loadAccessibilityPreferences() {
   const defaults = { textScale: 100, contrast: 100, readableFont: false };
@@ -131,15 +133,8 @@ const emergencyLanguageByCountry = {
   Qatar: "ar",
 };
 
-const bookingCallScripts = {
-  fr: "Bonjour Docteur {name}, vous avez une demande de consultation urgente sur MyBakup pour un patient à {city}. Merci d'accepter ou de décliner votre disponibilité dès maintenant.",
-  en: "Hello Dr. {name}, you have an urgent consultation request on MyBakup for a patient in {city}. Please accept or decline your availability now.",
-  es: "Hola, doctor o doctora {name}. Tiene una solicitud urgente de consulta en MyBakup para un paciente en {city}. Por favor, confirme o rechace su disponibilidad ahora.",
-  it: "Buongiorno dottor o dottoressa {name}, ha ricevuto una richiesta urgente di consulto su MyBakup per un paziente a {city}. La preghiamo di confermare o rifiutare la disponibilità.",
-  pt: "Olá, doutor ou doutora {name}. Tem um pedido urgente de consulta no MyBakup para um paciente em {city}. Por favor, confirme ou recuse a sua disponibilidade agora.",
-  de: "Guten Tag, Herr oder Frau Dr. {name}. Sie haben eine dringende Terminanfrage über MyBakup für einen Patienten in {city}. Bitte bestätigen oder lehnen Sie Ihre Verfügbarkeit jetzt ab.",
-  ar: "مرحبًا دكتور {name}، لديك طلب استشارة عاجل عبر MyBakup لمريض في {city}. يُرجى تأكيد التوفر أو رفضه الآن.",
-};
+const bookingCallScript =
+  "Bonjour Docteur {name}, ici l’assistant automatique MyBakup. Vous avez une demande de consultation urgente confirmée. Merci de répondre 1 pour accepter ou 2 pour décliner.";
 
 const languageAliases = {
   fr: ["fr", "french", "français", "francais", "francese", "französisch", "francês", "الفرنسية"],
@@ -189,7 +184,12 @@ function applyLocale(nextLocale, syncSelector = true) {
 
 function applyDetectedLanguage(data) {
   const detected = data.detected_language || data.intake?.detected_language;
-  if (detected && texts[detected] && detected !== locale) {
+  if (
+    !explicitInterfaceLanguage
+    && detected
+    && texts[detected]
+    && detected !== locale
+  ) {
     applyLocale(detected);
   }
 }
@@ -401,6 +401,7 @@ function startDictation() {
 }
 
 function resetInterface() {
+  stopBookingStatusPolling();
   currentRequest = {};
   securityBlocked = false;
   gpsAttemptCount = 0;
@@ -592,30 +593,51 @@ function markConfirmationStep() {
   });
 }
 
+function formatContactPhone(phone) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  if (digits.startsWith("33") && digits.length === 11) {
+    const nationalNumber = digits.slice(3);
+    return `+33 ${nationalNumber[0]} ${nationalNumber.slice(1).match(/.{1,2}/g).join(" ")}`;
+  }
+  return phone || "";
+}
+
+function renderAutomationEvent(event, practitionerName) {
+  const phone = formatContactPhone(event.phone || currentBooking.contactPhone);
+  const eventText = {
+    push_email: copy.bookingTimelineT0.replace("{name}", practitionerName),
+    sla_scheduled: copy.bookingTimelineScheduled,
+    whatsapp_business: copy.bookingTimelineWhatsapp.replace("{phone}", phone),
+    automated_voice_call: copy.bookingTimelineCall.replace("{phone}", phone),
+  }[event.type];
+  if (!eventText) return "";
+  return `<li class="automation-event automation-event-${escapeHtml(event.status)}">${escapeHtml(eventText)}</li>`;
+}
+
 function renderBookingPending() {
   const name = currentBooking.practitioner.name;
-  const phone = currentBooking.contactPhone || currentBooking.practitioner.phone;
-  const voiceLanguage = languageCode(currentBooking.practitioner.languages?.[0]) || "en";
-  const escalationMessage = (bookingCallScripts[voiceLanguage] || bookingCallScripts.en)
-    .replaceAll("{name}", name)
-    .replaceAll("{city}", currentRequest.location || "");
-  const phoneDigits = phone?.replace(/\D/g, "");
+  const phone = formatContactPhone(currentBooking.contactPhone || currentBooking.practitioner.phone);
+  const events = currentBooking.automationEvents || [];
+  const timeline = events
+    .map((event) => renderAutomationEvent(event, name))
+    .filter(Boolean)
+    .join("");
   bookingTracking.hidden = false;
   bookingTracking.innerHTML = `
     <h4>${escapeHtml(copy.bookingPendingTitle.replace("{name}", name))}</h4>
     <p>${escapeHtml(copy.bookingPendingDetail)}</p>
-    ${currentBooking.escalated ? `<p data-booking-notice>${escapeHtml(copy.bookingEscalated)}</p>` : ""}
+    <section class="booking-automation" aria-live="polite">
+      <h5>${escapeHtml(copy.bookingAutomationTitle)}</h5>
+      <ol class="automation-timeline">${timeline}</ol>
+      <p class="automation-disclaimer">${escapeHtml(copy.bookingAutomationDisclaimer)}</p>
+      ${currentBooking.escalated ? `<p class="booking-automation-status" data-booking-notice>${escapeHtml(copy.bookingEscalationStatus.replace("{phone}", phone))}</p>` : ""}
+      <p data-voice-notice hidden></p>
+    </section>
     <div class="booking-actions">
       ${currentBooking.escalated ? "" : `<button type="button" data-booking-action="escalate">${escapeHtml(copy.bookingEscalate)}</button>`}
       <button type="button" data-booking-action="accept">${escapeHtml(copy.bookingAccept)}</button>
       <button type="button" data-booking-action="decline">${escapeHtml(copy.bookingDecline)}</button>
     </div>
-    ${currentBooking.escalated && phoneDigits ? `
-      <div class="booking-actions escalation-contact">
-        <a class="whatsapp-action" href="https://wa.me/${escapeHtml(phoneDigits)}?text=${encodeURIComponent(escalationMessage)}" target="_blank" rel="noopener noreferrer">${escapeHtml(copy.bookingWhatsapp)}</a>
-        <a href="tel:${escapeHtml(phone)}">${escapeHtml(copy.bookingCallPractitioner)}</a>
-      </div>
-    ` : ""}
   `;
 }
 
@@ -639,6 +661,38 @@ function translatedMotive(motive, targetLanguage) {
     ar: { fever: "حمى", dental: "ألم الأسنان", throat: "التهاب الحلق", pain: "ألم", general: "استشارة طب عام" },
   };
   return category ? translations[targetLanguage]?.[category] || motive : motive;
+}
+
+function stopBookingStatusPolling() {
+  if (bookingStatusTimer !== null) {
+    window.clearInterval(bookingStatusTimer);
+    bookingStatusTimer = null;
+  }
+}
+
+async function refreshBookingAutomation() {
+  if (!currentBooking || currentBooking.status !== "pending") return;
+  const response = await fetch(
+    `${API_BASE}/api/bookings/${encodeURIComponent(currentBooking.id)}`,
+  );
+  if (!response.ok) throw new Error(`Booking refresh failed (${response.status})`);
+  const data = await response.json();
+  const nextEvents = data.automation_events || [];
+  if (JSON.stringify(nextEvents) !== JSON.stringify(currentBooking.automationEvents || [])) {
+    currentBooking.automationEvents = nextEvents;
+    currentBooking.escalated = data.escalated;
+    currentBooking.contactPhone = data.contact_phone;
+    renderBookingPending();
+  }
+}
+
+function startBookingStatusPolling() {
+  stopBookingStatusPolling();
+  bookingStatusTimer = window.setInterval(() => {
+    void refreshBookingAutomation().catch((error) => {
+      console.error("Could not refresh the booking automation timeline.", error);
+    });
+  }, 5000);
 }
 
 function renderBookingAccepted() {
@@ -737,8 +791,11 @@ async function startBooking(index, slotStart) {
       practitioner: data.practitioner,
       contactPhone: data.practitioner.phone,
       slotStart: data.slot_start,
+      automationEvents: data.automation_events || [],
+      dispatchMode: data.dispatch_mode,
     };
     renderBookingPending();
+    startBookingStatusPolling();
     addMessage(
       copy.bookingPendingTitle.replace("{name}", data.practitioner.name),
       "bot",
@@ -754,28 +811,40 @@ async function startBooking(index, slotStart) {
   }
 }
 
-function speakEscalation(voiceLanguage) {
-  const code = languageCode(voiceLanguage) || "en";
-  const phrase = (bookingCallScripts[code] || bookingCallScripts.en)
-    .replaceAll("{name}", currentBooking.practitioner.name)
-    .replaceAll("{city}", currentRequest.location || "");
-  const notice = bookingTracking.querySelector("[data-booking-notice]");
+function speakEscalation() {
+  const phrase = bookingCallScript.replaceAll(
+    "{name}",
+    currentBooking.practitioner.name,
+  );
+  const notice = bookingTracking.querySelector("[data-voice-notice]");
   if (!("speechSynthesis" in window) || !window.SpeechSynthesisUtterance) {
-    if (notice) notice.textContent = copy.bookingVoiceUnsupported;
+    if (notice) {
+      notice.hidden = false;
+      notice.textContent = copy.bookingVoiceUnsupported;
+    }
     return;
   }
   const utterance = new window.SpeechSynthesisUtterance(phrase);
-  utterance.lang = speechLocaleByLanguage[code] || "en-US";
+  utterance.lang = "fr-FR";
   utterance.onerror = () => {
-    if (notice) notice.textContent = copy.bookingVoiceUnsupported;
+    if (notice) {
+      notice.hidden = false;
+      notice.textContent = copy.bookingVoiceUnsupported;
+    }
   };
   try {
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
   } catch {
-    if (notice) notice.textContent = copy.bookingVoiceUnsupported;
+    if (notice) {
+      notice.hidden = false;
+      notice.textContent = copy.bookingVoiceUnsupported;
+    }
   }
-  if (notice) notice.textContent = copy.bookingEscalated;
+  if (notice) {
+    notice.hidden = false;
+    notice.textContent = copy.bookingVoiceDemoPlayed;
+  }
 }
 
 async function escalateCurrentBooking() {
@@ -789,8 +858,9 @@ async function escalateCurrentBooking() {
     );
     currentBooking.escalated = data.escalated;
     currentBooking.contactPhone = data.contact_phone;
+    currentBooking.automationEvents = data.automation_events || [];
     renderBookingPending();
-    speakEscalation(data.voice_language);
+    speakEscalation();
   } catch {
     renderBookingPending();
     const notice = document.createElement("p");
@@ -809,12 +879,14 @@ async function respondToCurrentBooking(decision) {
     );
     currentBooking.status = data.status;
     if (data.status === "accepted") {
+      stopBookingStatusPolling();
       renderBookingAccepted();
       setBookingPending(false);
       addMessage(copy.bookingAcceptedTitle, "bot");
       return;
     }
 
+    stopBookingStatusPolling();
     addMessage(copy.bookingDeclined, "bot");
     const nextIndex = currentBookingIndex + 1;
     if (nextIndex < activeMatches.length) {
@@ -907,6 +979,7 @@ async function submitGpsResult(gpsVerified, coords = null, showBlockedMessage = 
       request: currentRequest,
       gps_verified: gpsVerified,
       coords,
+      interface_language: explicitInterfaceLanguage,
       eco_mode: ecoMode,
     });
     applyDetectedLanguage(data);
@@ -999,7 +1072,7 @@ function showGpsBlockedMessage(reason = "") {
   renderNoPractitioners(copy.gpsBlocked, false, false);
 }
 
-async function submitMessage(text, displayText = text) {
+async function submitMessage(text, displayText = text, locationDetails = null) {
   if (!text.trim() || busy) return;
   const submittedText = text.trim();
   if (currentBooking && currentBooking.status !== "pending") {
@@ -1043,10 +1116,20 @@ async function submitMessage(text, displayText = text) {
       request: currentRequest,
       reset: false,
       eco_mode: ecoMode,
+      interface_language: explicitInterfaceLanguage,
+      ...(locationDetails ? {
+        detected_city: locationDetails.city,
+        detected_country: locationDetails.country,
+        detected_address: locationDetails.address,
+        coords: locationDetails.coords,
+      } : {}),
     });
     applyDetectedLanguage(data);
     currentRequest = data.intake;
 
+    if (data.service_area) {
+      addMessage(copy.serviceAreaAvailable.replace("{area}", data.service_area), "bot");
+    }
     if (data.chat_message) {
       addMessage(data.chat_message, "bot");
     }
@@ -1153,12 +1236,18 @@ function detectCityFromGps() {
         );
         if (!response.ok) throw new Error(`Location lookup failed (${response.status})`);
         const place = await response.json();
-        if (typeof place.city !== "string" || !place.city.trim()) {
+        const detectedCity = place.detected_city || place.city;
+        if (typeof detectedCity !== "string" || !detectedCity.trim()) {
           throw new Error("Location lookup returned no city");
         }
-        const address = place.address || place.city;
+        const address = place.address || detectedCity;
         const displayText = copy.locationDetected.replace("{address}", address);
-        void submitMessage(place.city, displayText);
+        void submitMessage(place.city || detectedCity, displayText, {
+          city: detectedCity,
+          country: place.detected_country || place.country || "",
+          address,
+          coords: { lat: coords.latitude, lon: coords.longitude },
+        });
       } catch {
         addMessage(copy.locationGpsError, "bot");
         input.placeholder = copy.locationPlaceholder;
@@ -1321,6 +1410,7 @@ dictationButton.addEventListener("click", () => {
 });
 
 languageSelect.addEventListener("change", () => {
+  explicitInterfaceLanguage = languageSelect.value;
   applyLocale(languageSelect.value);
   addMessage(copy.languageChanged, "bot");
 });
