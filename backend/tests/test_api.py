@@ -33,6 +33,123 @@ def test_health_and_practitioner_routes() -> None:
     response = client.get("/api/practitioners")
     assert response.status_code == 200
     assert len(response.json()) >= 80
+    assert all(
+        -90 <= practitioner["latitude"] <= 90
+        and -180 <= practitioner["longitude"] <= 180
+        for practitioner in response.json()
+    )
+
+
+def test_covered_city_practitioner_coordinates_are_near_city_centers() -> None:
+    from app.matching.engine import haversine_km
+    from app.referentials import load_cities
+
+    covered_cities = {
+        "Paris",
+        "Lisbonne",
+        "Madrid",
+        "Barcelone",
+        "Rome",
+        "Berlin",
+        "Londres",
+    }
+    cities = load_cities()
+    practitioners = client.get("/api/practitioners").json()
+    for city in covered_cities:
+        city_practitioners = [
+            item for item in practitioners if item["city"] == city
+        ]
+        assert city_practitioners
+        center = cities[city]
+        assert all(
+            haversine_km(
+                center["latitude"],
+                center["longitude"],
+                item["latitude"],
+                item["longitude"],
+            )
+            < 15
+            for item in city_practitioners
+        )
+
+
+def test_intake_and_chat_expose_geojson_for_city_and_recommendations() -> None:
+    request = {
+        "location": "Lisbonne",
+        "country": "Portugal",
+        "language": "Français",
+        "preferred_language": "fr",
+        "language_confirmed": True,
+        "delay": "Dans la journée",
+        "specialty": "general_practice",
+        "missing_fields": [],
+        "detected_language": "fr",
+    }
+
+    for path in ("/api/intake", "/api/chat"):
+        response = client.post(
+            path,
+            json={
+                "message": "Je confirme ma demande",
+                "request": request,
+            },
+        )
+        assert response.status_code == 200
+        body = response.json()
+        patient = body["patient_location_geojson"]
+        assert patient["type"] == "Feature"
+        assert patient["geometry"] == {
+            "type": "Point",
+            "coordinates": [-9.1393, 38.7223],
+        }
+        assert patient["properties"] == {
+            "city": "Lisbonne",
+            "source": "city_center",
+        }
+        collection = body["practitioners_geojson"]
+        assert collection["type"] == "FeatureCollection"
+        assert collection["features"]
+        properties = collection["features"][0]["properties"]
+        assert {"name", "specialty", "score", "language"} <= properties.keys()
+        assert collection["features"][0]["geometry"]["type"] == "Point"
+
+
+def test_match_geojson_uses_gps_coordinates_when_available() -> None:
+    response = client.post(
+        "/api/match",
+        json={
+            "request": {
+                "location": "Lisbonne",
+                "country": "Portugal",
+                "language": "Français",
+                "delay": "Dans la journée",
+                "specialty": "general_practice",
+                "missing_fields": [],
+                "gps_coords": {"lat": 38.72, "lon": -9.14},
+                "location_source": "gps",
+            }
+        },
+    )
+    assert response.status_code == 200
+    patient = response.json()["patient_location_geojson"]
+    assert patient["geometry"]["coordinates"] == [-9.14, 38.72]
+    assert patient["properties"]["source"] == "gps"
+
+
+def test_intake_geojson_uses_consented_reverse_geocode_coordinates() -> None:
+    response = client.post(
+        "/api/intake",
+        json={
+            "message": "Je cherche un médecin à Lisbonne",
+            "detected_city": "Lisbonne",
+            "detected_country": "Portugal",
+            "coords": {"lat": 38.71, "lon": -9.13},
+        },
+    )
+    assert response.status_code == 200
+    patient = response.json()["patient_location_geojson"]
+    assert patient["geometry"]["coordinates"] == [-9.13, 38.71]
+    assert patient["properties"]["source"] == "gps"
 
 
 def test_intake_location_question_exposes_localized_quick_action_ids() -> None:

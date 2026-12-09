@@ -51,6 +51,10 @@ test("quick-start, eco, appointment and handover copy exists in every locale", (
     "bookingEscalate",
     "bookingVoiceUnsupported",
     "bookingVoiceDemoPlayed",
+    "mapDescription",
+    "mapShow",
+    "mapHide",
+    "mapSelect",
   ];
 
   for (const [locale, copy] of Object.entries(texts)) {
@@ -75,6 +79,16 @@ test("location actions, server escalation and accessibility sliders are wired", 
   assert.match(appSource, /bookingCallScript/);
   assert.doesNotMatch(appSource, /https:\/\/wa\.me\//);
   assert.doesNotMatch(appSource, /href="tel:\$\{escapeHtml\(phone\)\}"/);
+});
+
+test("Leaflet map is bound to GeoJSON recommendations and can be collapsed in eco mode", () => {
+  assert.match(htmlSource, /leaflet@1\.9\.4\/dist\/leaflet\.css/);
+  assert.match(htmlSource, /leaflet@1\.9\.4\/dist\/leaflet\.js/);
+  assert.match(htmlSource, /id="practitioner-map"/);
+  assert.match(appSource, /patient_location_geojson/);
+  assert.match(appSource, /practitioners_geojson/);
+  assert.match(appSource, /fitBounds/);
+  assert.match(appSource, /mapEcoExpanded/);
 });
 
 test("interface language is distinct from the practitioner's requested language", () => {

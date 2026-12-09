@@ -16,7 +16,8 @@ JSON (`response_format={"type":"json_object"}`). En parallèle, `MockProvider`
 constitue un parseur déterministe local disponible sans clé ni appel réseau.
 
 La configuration Pydantic charge `INTAKE_PROVIDER`, `MISTRAL_API_KEY`,
-`MISTRAL_MODEL` et `MISTRAL_TIMEOUT_SECONDS`. Les valeurs possibles du provider sont
+`MISTRAL_MODEL`, `MISTRAL_BASE_URL` (défaut `https://api.mistral.ai/v1`) et
+`MISTRAL_TIMEOUT_SECONDS`. Les valeurs possibles du provider sont
 `mistral` ou `mock`. Toute clé absente, erreur HTTP, délai dépassé, quota 429, réponse
 JSON invalide ou sortie incohérente déclenche automatiquement le fallback local.
 
@@ -332,3 +333,139 @@ charge médicale réelle. Les deux horaires proposés sont des créneaux fictifs
 praticien en temps réel. L'export `.ics` n'est proposé qu'après confirmation simulée.
 La fiche de liaison affiche le motif structuré d'origine et une traduction locale
 déterministe; elle ne constitue pas une traduction clinique certifiée.
+
+## Réponses aux retours du Livrable 01 & Architecture Détaillée
+
+### 1. Acteurs et personas
+
+| Acteur / persona | Besoins principaux | Rôle et droits attendus |
+|---|---|---|
+| Voyageur / Patient | Décrire son besoin, trouver un praticien local parlant la langue souhaitée et comprendre les options. | Créer et consulter sa demande, choisir ses préférences et partager sa position après consentement; il ne voit que ses informations. |
+| Proche / Aidant | Aider un voyageur et effectuer les démarches pour lui. | Agir pour le bénéficiaire avec son accord, préciser leur relation et ne transmettre que les informations nécessaires. |
+| Praticien de santé | Recevoir une demande compréhensible, vérifier sa disponibilité, accepter ou décliner. | Consulter seulement les demandes qui lui sont affectées; il ne modifie ni les autres dossiers ni les règles de matching. |
+| Administrateur MyBakup | Maintenir les référentiels, les comptes et les règles de service; suivre les incidents. | Administrer les données avec un accès justifié et journalisé, sans accès général aux données médicales par défaut. |
+
+Ce tableau décrit la séparation des rôles visée, pas une gestion des autorisations déjà
+livrée : le prototype n'intègre ni authentification ni comptes réels et utilise des
+praticiens et réservations fictifs.
+
+### 2. Point géographique au format GeoJSON
+
+`POST /api/intake`, son alias `POST /api/chat` et `POST /api/match` exposent
+`patient_location_geojson` et `practitioners_geojson`. En GeoJSON, un point est ordonné
+`[longitude, latitude]`. Exemple synthétique :
+
+```json
+{
+  "patient_location_geojson": {
+    "type": "Feature",
+    "geometry": {"type": "Point", "coordinates": [2.3522, 48.8566]},
+    "properties": {"city": "Paris", "source": "city_center"}
+  },
+  "practitioners_geojson": {
+    "type": "FeatureCollection",
+    "features": [{
+      "type": "Feature",
+      "geometry": {"type": "Point", "coordinates": [2.34214, 48.888426]},
+      "properties": {
+        "id": "pa-1",
+        "name": "Dr. Fictif pa-1",
+        "specialty": "general_practice",
+        "score": 62.5,
+        "language": "Italien, Anglais",
+        "distanceKm": 3.7
+      }
+    }]
+  }
+}
+```
+
+Le marqueur du voyageur utilise le GPS après consentement explicite; sinon, l'API
+utilise le centre de la ville du référentiel et l'indique par `source = "city_center"`.
+Les praticiens viennent du CSV de démonstration. La distance est calculée par Haversine,
+`d = 2R × asin(√(sin²(Δφ/2) + cos(φ1)cos(φ2)sin²(Δλ/2)))`, avec `R ≈ 6371 km`.
+C'est une distance à vol d'oiseau, pas une durée ou un itinéraire routier.
+
+Les contrats Pydantic `GeoJSONPoint`, `GeoJSONFeature` et
+`GeoJSONFeatureCollection` sont dans `backend/app/schemas.py`; la construction et le
+classement sont dans `backend/app/main.py`. Les coordonnées ne sont pas inventées par
+le LLM.
+
+### 3. Carte interactive et Smart Matching
+
+La colonne « Professionnels recommandés » affiche une carte Leaflet au-dessus des
+résultats. Son point bleu voyageur et les marqueurs des praticiens sont les objets GeoJSON
+renvoyés par le backend; le cadrage `fitBounds` s'adapte aux points. Les infobulles
+montrent nom, spécialité, score, distance et une action qui sélectionne la même carte
+praticien que la liste. En urgence ou blocage GPS, le front détruit et masque la carte.
+En mode Éco, elle est repliée par défaut; ses tuiles ne sont demandées qu'après clic sur
+« Afficher la carte ». Les tuiles nécessitent une connexion et suivent les règles
+d'attribution et d'usage d'OpenStreetMap; les fichiers Leaflet sont servis par CDN.
+
+`public/index.html` charge Leaflet 1.9.4 et fournit le conteneur,
+`public/app.js` synchronise features, popups, zoom et contrôle Éco, et
+`public/styles.css` gère dimensions, responsive et thème. La carte visualise les
+résultats du moteur; elle ne calcule pas le score et ne remplace pas le matching.
+
+### 4. Cinq composants nécessaires à un système d'IA
+
+1. **Modèle** : Mistral est le fournisseur distant optionnel d'extraction de texte;
+   `MockProvider` assure le parcours local de secours.
+2. **Prompt et contrat** : les instructions bornent l'extraction; `schemas/intake.schema.json`,
+   `jsonschema` puis Pydantic valident la sortie.
+3. **Référentiels métier** : villes, langues, spécialités et signaux d'urgence contrôlent
+   les valeurs et réduisent les inventions; le LLM ne choisit pas les praticiens.
+4. **Orchestrateur et garde-fous** : `IntakeService` applique les règles, puis
+   `MatchingEngine` filtre et classe. Urgence et blocage GPS interrompent le parcours normal.
+5. **Observabilité et évaluation** : événements techniques anonymisés et tests automatisés
+   vérifient les contrats et régressions. La production demanderait aussi des métriques,
+   alertes, jeux d'évaluation linguistique validés et une gouvernance clinique.
+
+### 5. Familles de modèles : modalités, tailles, licences et souveraineté
+
+La **modalité** décrit l'entrée et la sortie : un LLM texte traite le langage; la vision
+traite des images (OpenCV est une bibliothèque de vision, pas à lui seul un modèle
+génératif); un modèle audio reconnaît ou génère la parole. Ces capacités sont distinctes;
+le prototype utilise principalement le texte.
+
+La **taille** peut désigner le nombre de paramètres appris (millions ou milliards), mais
+la mémoire dépend aussi de l'architecture, de la quantification et de la longueur du
+contexte. Une **licence** peut ouvrir les poids avec des conditions propres à chaque
+modèle, ou donner accès à un service API propriétaire; « open-weights » ne veut pas dire
+sans restriction. Enfin, la **souveraineté** dépend du lieu de traitement, des sous-traitants,
+transferts, contrat et règles de rétention. Mistral est un fournisseur européen, tandis
+que d'autres acteurs sont établis aux États-Unis ou en Chine; l'origine aide à formuler
+les questions de gouvernance, mais ne suffit pas à démontrer la conformité RGPD.
+
+### 6. Paramètres appris et hyperparamètres
+
+Les **paramètres du modèle** sont les poids internes appris pendant l'entraînement; ils
+peuvent se compter en milliards et ne sont pas réglés un à un par l'application. Les
+**hyperparamètres d'inférence** sont choisis par le développeur, par exemple
+`temperature = 0`, qui réduit la variabilité de la génération. Cette température est
+envoyée dans la requête Mistral; elle ne modifie ni n'entraîne les poids.
+
+### 7. Préparer Mistral AI Pro et comparer à Ollama
+
+`backend/app/config.py` lit `MISTRAL_API_KEY`, `MISTRAL_MODEL` et `MISTRAL_BASE_URL`;
+ce dernier vaut par défaut `https://api.mistral.ai/v1`. Le fournisseur construit
+`{MISTRAL_BASE_URL}/chat/completions`. Il suffit de configurer les valeurs dans `.env`
+non versionné (ou le gestionnaire de secrets du déploiement) pour changer de clé, modèle
+ou point d'accès sans modifier le code. L'exemple est `backend/.env.example`;
+`INTAKE_PROVIDER=mistral` active ce fournisseur. La clé reste côté serveur, jamais dans
+le navigateur, Git ou les journaux.
+
+Ollama facilite les essais locaux et garde les prompts sur la machine, mais la production
+nécessite d'exploiter et sécuriser les serveurs, la mémoire/GPU, la capacité concurrente,
+les mises à jour et la supervision. Un PC avec 8 Go de RAM peut exécuter certains petits
+modèles quantifiés; cela ne garantit pas la qualité, la latence ou le débit requis pour
+toutes les langues et une charge de production. Ollama n'est donc pas intrinsèquement
+limité au prototypage : c'est l'infrastructure locale actuelle qui n'est pas une
+plateforme de production dimensionnée. Une API Mistral Pro fournit une inférence gérée
+et facilite la montée en charge, sous réserve de confirmer coûts, région, rétention et
+conditions contractuelles. Le contexte précédent est projeté sur une liste blanche qui
+exclut coordonnées GPS et source de position; aucun champ nom/identité n'est défini dans
+le contrat d'intake. Toutefois, le message libre saisi par le patient est transmis tel
+quel et le prototype ne dispose pas de détection/suppression fiable des noms : il ne faut
+pas promettre qu'aucune identité mentionnée dans ce texte ne sera transmise. Un
+fournisseur européen ne dispense pas de l'analyse RGPD ni d'un accord de traitement.

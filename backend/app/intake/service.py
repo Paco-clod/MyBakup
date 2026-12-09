@@ -661,6 +661,7 @@ class IntakeService:
                     "security_blocked": False,
                     "gps_verified": True,
                     "gps_coords": gps_coords,
+                    "location_source": "gps",
                     "pending_location": None,
                     "pending_country": None,
                     "missing_fields": [],
@@ -673,6 +674,7 @@ class IntakeService:
                         "security_blocked": True,
                         "gps_verified": False,
                         "gps_coords": None,
+                        "location_source": None,
                     }
                 )
                 observability = self._observability(start)
@@ -917,9 +919,35 @@ class IntakeService:
         if detected_city:
             result.location = destination
             result.country = destination_country
+            if gps_coords:
+                result = result.model_copy(
+                    update={
+                        "gps_coords": gps_coords,
+                        "location_source": "gps",
+                    }
+                )
         if destination and not result.location:
             result.location = destination
             result.country = destination_country
+        if destination and result.location_source is None:
+            result = result.model_copy(
+                update={
+                    "location_source": "city_center",
+                    "gps_coords": None,
+                }
+            )
+        elif (
+            previous
+            and result.location != previous.location
+            and not gps_coords
+        ):
+            result = result.model_copy(
+                update={
+                    "location_source": "city_center",
+                    "gps_coords": None,
+                    "gps_verified": None,
+                }
+            )
         if previous and selected_language:
             result = result.model_copy(
                 update={

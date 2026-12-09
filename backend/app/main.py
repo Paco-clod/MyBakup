@@ -36,9 +36,13 @@ from app.schemas import (
     AppointmentSlot,
     BookingCreateRequest,
     BookingResponseRequest,
+    GeoJSONFeature,
+    GeoJSONFeatureCollection,
+    GeoJSONPoint,
     IntakeRequest,
     IntakeResult,
     MatchRequest,
+    MatchResult,
     Practitioner,
 )
 
@@ -59,6 +63,7 @@ if provider_name == "mistral" and settings.mistral_api_key:
         api_key=settings.mistral_api_key,
         model=settings.mistral_model,
         timeout_seconds=settings.mistral_timeout_seconds,
+        base_url=settings.mistral_base_url,
     )
 else:
     intake_provider = MockProvider()
@@ -200,7 +205,83 @@ def available_appointment_slots(
     ]
 
 
+def _patient_location_feature(request: IntakeResult) -> dict[str, object] | None:
+    """Construit le point voyageur, en privilégiant la position GPS consentie."""
+    city = request.location
+    if not city:
+        return None
+
+    coordinates = request.gps_coords if request.location_source == "gps" else None
+    source = "gps"
+    if coordinates is None or not {"lat", "lon"} <= coordinates.keys():
+        city_details = load_cities().get(city)
+        if not city_details:
+            return None
+        coordinates = {
+            "lat": float(city_details["latitude"]),
+            "lon": float(city_details["longitude"]),
+        }
+        source = "city_center"
+
+    latitude = float(coordinates["lat"])
+    longitude = float(coordinates["lon"])
+    if not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
+        return None
+    return GeoJSONFeature(
+        geometry=GeoJSONPoint(coordinates=(longitude, latitude)),
+        properties={"city": city, "source": source},
+    ).model_dump()
+
+
+def _practitioner_feature_collection(
+    results: list[MatchResult],
+) -> dict[str, object]:
+    features = []
+    for match_result in results:
+        practitioner = match_result.praticien
+        features.append(
+            GeoJSONFeature(
+                geometry=GeoJSONPoint(
+                    coordinates=(practitioner.longitude, practitioner.latitude)
+                ),
+                properties={
+                    "id": practitioner.id,
+                    "name": practitioner.name,
+                    "specialty": practitioner.specialty,
+                    "score": match_result.score,
+                    "language": ", ".join(practitioner.languages),
+                    "distanceKm": match_result.distanceKm,
+                },
+            )
+        )
+    return GeoJSONFeatureCollection(features=features).model_dump()
+
+
+def _matching_coordinates(request: IntakeResult) -> tuple[float, float]:
+    gps = request.gps_coords if request.location_source == "gps" else None
+    if gps and {"lat", "lon"} <= gps.keys():
+        latitude, longitude = float(gps["lat"]), float(gps["lon"])
+        if -90 <= latitude <= 90 and -180 <= longitude <= 180:
+            return latitude, longitude
+    city = load_cities().get(request.location or "")
+    if city:
+        return float(city["latitude"]), float(city["longitude"])
+    return 38.7223, -9.1393
+
+
+def _rank_request(request: IntakeResult) -> tuple[list[MatchResult], bool]:
+    results, expanded = matching_engine.rank(
+        request,
+        load_practitioners(),
+        _matching_coordinates(request),
+    )
+    for result in results:
+        result.available_slots = available_appointment_slots(result.praticien)
+    return results, expanded
+
+
 @app.post("/api/intake")
+@app.post("/api/chat")
 async def intake(payload: IntakeRequest) -> dict[str, object]:
     """Structure la demande et ajoute uniquement les questions non couvertes."""
     service = IntakeService(MockProvider()) if payload.eco_mode else intake_service
@@ -261,6 +342,16 @@ async def intake(payload: IntakeRequest) -> dict[str, object]:
     elif "location" in result.missing_fields and not quick_replies:
         quick_replies = LOCATION_QUICK_REPLIES[language]
 
+    recommended: list[MatchResult] = []
+    if (
+        not result.missing_fields
+        and not result.emergency
+        and not result.security_blocked
+        and observability.get("status")
+        not in {"destination_unavailable", "security_blocked", "pending_context_switch"}
+    ):
+        recommended, _ = _rank_request(result)
+
     return {
         "intake": result,
         "detected_language": result.detected_language,
@@ -275,6 +366,12 @@ async def intake(payload: IntakeRequest) -> dict[str, object]:
         "chat_message": observability.get("chat_message"),
         "results_status_message": observability.get("results_status_message"),
         "practitioners": observability.get("practitioners"),
+        "patient_location_geojson": (
+            None
+            if result.emergency or result.security_blocked
+            else _patient_location_feature(result)
+        ),
+        "practitioners_geojson": _practitioner_feature_collection(recommended),
         "is_emergency": observability.get(
             "is_emergency",
             bool(result.emergency),
@@ -293,6 +390,8 @@ def match(payload: MatchRequest) -> dict[str, object]:
             "emergency_numbers": [],
             "results": [],
             "practitioners": [],
+            "patient_location_geojson": None,
+            "practitioners_geojson": _practitioner_feature_collection([]),
             "expanded": False,
             "chat_message": copy["gps_blocked"],
             "status": "security_blocked",
@@ -303,6 +402,8 @@ def match(payload: MatchRequest) -> dict[str, object]:
             "emergency_numbers": [],
             "results": [],
             "practitioners": [],
+            "patient_location_geojson": None,
+            "practitioners_geojson": _practitioner_feature_collection([]),
             "expanded": False,
             "chat_message": (
                 payload.request.information_message
@@ -335,21 +436,12 @@ def match(payload: MatchRequest) -> dict[str, object]:
             "results": [],
             "expanded": False,
             "practitioners": [],
+            "patient_location_geojson": None,
+            "practitioners_geojson": _practitioner_feature_collection([]),
             "is_emergency": True,
         }
 
-    cities = load_cities()
-    coordinates = (38.7223, -9.1393)
-    if payload.request.location and payload.request.location in cities:
-        details = cities[payload.request.location]
-        coordinates = (details["latitude"], details["longitude"])
-    results, expanded = matching_engine.rank(
-        payload.request,
-        load_practitioners(),
-        coordinates,
-    )
-    for result in results:
-        result.available_slots = available_appointment_slots(result.praticien)
+    results, expanded = _rank_request(payload.request)
     is_complete = not payload.request.missing_fields
     chat_message = None
     if is_complete and not results:
@@ -358,6 +450,8 @@ def match(payload: MatchRequest) -> dict[str, object]:
         "emergency": False,
         "emergency_numbers": [],
         "results": results,
+        "patient_location_geojson": _patient_location_feature(payload.request),
+        "practitioners_geojson": _practitioner_feature_collection(results),
         "expanded": expanded,
         "is_complete": is_complete,
         "chat_message": chat_message,

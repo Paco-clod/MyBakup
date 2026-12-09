@@ -65,10 +65,12 @@ class MistralProvider:
         timeout_seconds: float,
         fallback: MockProvider | None = None,
         client: httpx.AsyncClient | None = None,
+        base_url: str = "https://api.mistral.ai/v1",
     ) -> None:
         self.api_key = api_key
         self.model = model
         self.timeout_seconds = timeout_seconds
+        self.base_url = base_url.rstrip("/")
         self.fallback = fallback or MockProvider()
         self.client = client
         self.schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
@@ -92,7 +94,28 @@ class MistralProvider:
                         {
                             "patient_message": message,
                             "previous_request": (
-                                previous.model_dump() if previous else None
+                                previous.model_dump(
+                                    include={
+                                        "location",
+                                        "country",
+                                        "language",
+                                        "for_who",
+                                        "age",
+                                        "motive",
+                                        "specialty",
+                                        "delay",
+                                        "emergency",
+                                        "missing_fields",
+                                        "patient_relation",
+                                        "language_confirmed",
+                                        "pending_location",
+                                        "pending_country",
+                                        "preferred_language",
+                                        "detected_language",
+                                    }
+                                )
+                                if previous
+                                else None
                             ),
                             "covered_cities": sorted(
                                 {
@@ -119,13 +142,13 @@ class MistralProvider:
             if self.client is None:
                 async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
                     response = await client.post(
-                        "https://api.mistral.ai/v1/chat/completions",
+                        f"{self.base_url}/chat/completions",
                         headers=headers,
                         json=payload,
                     )
             else:
                 response = await self.client.post(
-                    "https://api.mistral.ai/v1/chat/completions",
+                    f"{self.base_url}/chat/completions",
                     headers=headers,
                     json=payload,
                 )

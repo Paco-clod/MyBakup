@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     intake_provider: Literal["mistral", "mock"] = "mistral"
     mistral_api_key: str = ""
     mistral_model: str = "mistral-small-latest"
+    mistral_base_url: str = "https://api.mistral.ai/v1"
     mistral_timeout_seconds: float = 8.0
     sla_escalation_phone_primary: str = "+33605837368"
     sla_escalation_phone_secondary: str = "+33605514194"

@@ -25,6 +25,9 @@ const contrastRange = document.querySelector("#contrast-range");
 const contrastValue = document.querySelector("#contrast-value");
 const accessibilityReset = document.querySelector("#accessibility-reset");
 const quickStarts = document.querySelector(".quick-starts");
+const mapPanel = document.querySelector("#practitioner-map-panel");
+const mapCanvas = document.querySelector("#practitioner-map");
+const mapToggle = document.querySelector("#map-toggle");
 
 let currentRequest = {};
 let busy = false;
@@ -46,6 +49,9 @@ let bookingPending = false;
 let ecoMode = false;
 let explicitInterfaceLanguage = null;
 let bookingStatusTimer = null;
+let leafletMap = null;
+let mapData = null;
+let mapEcoExpanded = false;
 
 function loadAccessibilityPreferences() {
   const defaults = { textScale: 100, contrast: 100, readableFont: false };
@@ -109,6 +115,7 @@ function renderEcoToggle() {
   ecoToggle.setAttribute("aria-pressed", String(ecoMode));
   ecoToggleLabel.textContent = ecoMode ? copy.ecoToggleActive : copy.ecoToggle;
   ecoStatusBadge.hidden = !ecoMode;
+  syncMapEcoMode();
   document.querySelector('meta[name="theme-color"]')
     .setAttribute("content", ecoMode ? "#0F172A" : "#FFFFFF");
 }
@@ -318,6 +325,103 @@ function renderGpsWaiting() {
   results.textContent = copy.gpsWaiting;
 }
 
+function resetPractitionerMap() {
+  if (leafletMap) {
+    leafletMap.remove();
+    leafletMap = null;
+  }
+  mapData = null;
+  mapPanel.hidden = true;
+  mapCanvas.hidden = false;
+  mapToggle.hidden = true;
+}
+
+function syncMapEcoMode() {
+  mapToggle.hidden = !ecoMode || !mapData;
+  mapToggle.textContent = mapEcoExpanded ? copy.mapHide : copy.mapShow;
+  mapToggle.setAttribute("aria-pressed", String(mapEcoExpanded));
+  if (!mapData) return;
+  const shouldShow = !ecoMode || mapEcoExpanded;
+  mapCanvas.hidden = !shouldShow;
+  if (shouldShow) {
+    drawPractitionerMap();
+  } else if (leafletMap) {
+    leafletMap.remove();
+    leafletMap = null;
+  }
+}
+
+function renderPractitionerMap(patientFeature, featureCollection) {
+  const features = featureCollection?.features || [];
+  if (!window.L || !patientFeature?.geometry?.coordinates || features.length === 0) {
+    resetPractitionerMap();
+    return;
+  }
+  mapData = { patientFeature, features };
+  mapPanel.hidden = false;
+  mapEcoExpanded = !ecoMode;
+  syncMapEcoMode();
+}
+
+function drawPractitionerMap() {
+  if (!mapData || mapCanvas.hidden || !window.L) return;
+  if (leafletMap) leafletMap.remove();
+
+  leafletMap = window.L.map(mapCanvas, { scrollWheelZoom: false });
+  window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  }).addTo(leafletMap);
+
+  const bounds = [];
+  const patientCoordinates = mapData.patientFeature.geometry.coordinates;
+  const patientPoint = [patientCoordinates[1], patientCoordinates[0]];
+  window.L.circleMarker(patientPoint, {
+    radius: 9,
+    color: "#075985",
+    weight: 2,
+    fillColor: "#0EA5E9",
+    fillOpacity: 0.95,
+  }).bindPopup(escapeHtml(mapData.patientFeature.properties.city || "")).addTo(leafletMap);
+  bounds.push(patientPoint);
+
+  mapData.features.forEach((feature) => {
+    const coordinates = feature.geometry?.coordinates;
+    const properties = feature.properties || {};
+    if (!Array.isArray(coordinates) || coordinates.length !== 2) return;
+    const point = [coordinates[1], coordinates[0]];
+    const matchIndex = activeMatches.findIndex(
+      (match) => match.praticien.id === properties.id,
+    );
+    const popup = `
+      <strong>${escapeHtml(properties.name || "")}</strong><br>
+      ${escapeHtml(properties.specialty || "")}<br>
+      ${escapeHtml(properties.score ?? "—")}/100 · ${escapeHtml(properties.distanceKm ?? "—")} km
+      ${matchIndex >= 0 ? `<br><button type="button" data-map-match-index="${matchIndex}">${escapeHtml(copy.mapSelect)}</button>` : ""}
+    `;
+    window.L.marker(point).bindPopup(popup).addTo(leafletMap);
+    bounds.push(point);
+  });
+
+  leafletMap.fitBounds(bounds, { padding: [28, 28], maxZoom: 14 });
+  window.requestAnimationFrame(() => leafletMap?.invalidateSize());
+}
+
+mapToggle.addEventListener("click", () => {
+  if (!ecoMode || !mapData) return;
+  mapEcoExpanded = !mapEcoExpanded;
+  syncMapEcoMode();
+});
+
+mapPanel.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-map-match-index]");
+  if (!button) return;
+  const selectButton = results.querySelector(
+    `.select-practitioner[data-match-index="${button.dataset.mapMatchIndex}"]`,
+  );
+  selectButton?.click();
+});
+
 function renderGpsRetry() {
   resultsMode = "message";
   results.hidden = false;
@@ -406,6 +510,7 @@ function resetInterface() {
   securityBlocked = false;
   gpsAttemptCount = 0;
   activeMatches = [];
+  resetPractitionerMap();
   currentBooking = null;
   currentBookingIndex = -1;
   bookingCreationPending = false;
@@ -449,6 +554,7 @@ async function resetAll() {
 
 function renderEmergency(numbers) {
   resultsMode = "message";
+  resetPractitionerMap();
   emergencyBanner.hidden = false;
   const emergencyLanguage =
     emergencyLanguageByCountry[currentRequest.country] || locale;
@@ -485,6 +591,7 @@ function renderResults(data) {
   hideQuickReplies();
 
   if (!data.results?.length) {
+    resetPractitionerMap();
     resultCount.hidden = true;
     results.className = "results-state";
     results.innerHTML = `${escapeHtml(data.chat_message || copy.noResults)}${teleconsultFallbackHtml()}`;
@@ -492,6 +599,10 @@ function renderResults(data) {
   }
 
   activeMatches = data.results;
+  renderPractitionerMap(
+    data.patient_location_geojson,
+    data.practitioners_geojson,
+  );
   resultCount.hidden = false;
   resultCount.textContent = `${data.results.length} ${
     data.results.length === 1 ? copy.resultCount : copy.resultsCount
@@ -1330,6 +1441,7 @@ quickStarts.addEventListener("click", (event) => {
 
 ecoToggle.addEventListener("click", () => {
   ecoMode = !ecoMode;
+  mapEcoExpanded = !ecoMode;
   document.body.classList.toggle("eco-mode", ecoMode);
   try {
     localStorage.setItem("mybakup-eco-mode", String(ecoMode));

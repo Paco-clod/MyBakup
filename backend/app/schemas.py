@@ -26,6 +26,7 @@ class IntakeResult(BaseModel):
     status: str = "active"
     gps_verified: bool | None = None
     gps_coords: dict[str, float] | None = None
+    location_source: Literal["gps", "city_center"] | None = None
     preferred_language: str | None = None
     detected_language: str | None = None
     security_blocked: bool = False
@@ -77,6 +78,28 @@ class MatchResult(BaseModel):
     explanation: str
     distanceKm: float | None = None
     available_slots: list[AppointmentSlot] = Field(default_factory=list)
+
+
+class GeoJSONPoint(BaseModel):
+    """Géométrie GeoJSON Point, avec l'ordre standard longitude/latitude."""
+
+    type: Literal["Point"] = "Point"
+    coordinates: tuple[float, float]
+
+
+class GeoJSONFeature(BaseModel):
+    """Feature GeoJSON ponctuelle pour le voyageur ou un praticien."""
+
+    type: Literal["Feature"] = "Feature"
+    geometry: GeoJSONPoint
+    properties: dict[str, str | float | int | None]
+
+
+class GeoJSONFeatureCollection(BaseModel):
+    """Collection de marqueurs de praticiens recommandés."""
+
+    type: Literal["FeatureCollection"] = "FeatureCollection"
+    features: list[GeoJSONFeature] = Field(default_factory=list)
 
 
 class IntakeRequest(BaseModel):

@@ -102,3 +102,155 @@ Cette fiche décrit le fonctionnement réel du prototype MyBakup. Les praticiens
      **Réponse :** « Non. Le curseur augmente le contraste visuel, mais ne calcule pas une garantie AAA pour chaque élément. Une conformité globale demanderait d’auditer toutes les pages, les états interactifs, les composants générés et les critères WCAG applicables. »
    - **Question :** « Comment les lecteurs d’écran sont-ils pris en compte ? »
      **Réponse :** « Le chat annonce les nouveaux messages avec `role=log` et `aria-live=polite`; les résultats utilisent une région de statut, et le lien d’évitement mène au formulaire. Il reste nécessaire de vérifier les annonces avec plusieurs lecteurs d’écran réels. »
+
+## Réponses aux retours du Livrable 01 & Architecture Détaillée
+
+### 1. Tableau des utilisateurs (Acteurs / Personas)
+
+| Acteur | Rôle et besoins | Droits attendus |
+|---|---|---|
+| Voyageur / Patient | Décrire son besoin de soin à l'étranger, choisir une langue et trouver des options locales. | Créer et consulter uniquement sa demande; autoriser le partage de position s'il le souhaite. |
+| Proche / Aidant | Aider un voyageur à effectuer ses démarches. | Agir pour lui avec son accord et indiquer la relation; ne transmettre que les données utiles. |
+| Praticien de santé | Examiner une demande qui lui est adressée, vérifier son agenda, répondre. | Accéder uniquement aux demandes qui lui sont affectées; accepter ou décliner. |
+| Administrateur MyBakup | Maintenir référentiels, comptes, règles et supervision. | Administrer les configurations avec accès justifié et journalisé; aucun accès général aux données médicales par défaut. |
+
+**Point à ne pas sur-vendre :** ces rôles sont la cible fonctionnelle. Le prototype ne
+possède pas encore d'authentification, de comptes ou d'autorisations réels; ses médecins
+et réservations sont fictifs.
+
+### 2. Représentation géographique GeoJSON et distance
+
+GeoJSON utilise l'ordre `[longitude, latitude]`. L'API `POST /api/intake` (également
+accessible par `POST /api/chat`) et `POST /api/match` retourne le point client et la
+collection des praticiens. Exemple :
+
+```json
+{
+  "patient_location_geojson": {
+   "type": "Feature",
+   "geometry": {"type": "Point", "coordinates": [2.3522, 48.8566]},
+   "properties": {"city": "Paris", "source": "city_center"}
+  },
+  "practitioners_geojson": {
+   "type": "FeatureCollection",
+   "features": [{
+     "type": "Feature",
+     "geometry": {"type": "Point", "coordinates": [2.34214, 48.888426]},
+     "properties": {
+       "id": "pa-1",
+       "name": "Dr. Fictif pa-1",
+       "specialty": "general_practice",
+       "score": 62.5,
+       "language": "Italien, Anglais",
+       "distanceKm": 3.7
+     }
+   }]
+  }
+}
+```
+
+Le source vaut `gps` lorsque le navigateur a fourni une position avec consentement;
+sinon il vaut `city_center`, car le système ne connaît alors que le centre enregistré
+dans `cities.yaml`. Haversine calcule une distance à vol d'oiseau sur une sphère
+(`R ≈ 6371 km`); elle ne donne ni l'itinéraire ni le temps de trajet. Les modèles
+Pydantic `GeoJSONPoint`, `GeoJSONFeature` et `GeoJSONFeatureCollection` se trouvent dans
+`backend/app/schemas.py`.
+
+**Réponse orale :** *« On renvoie des points GeoJSON standard, longitude puis latitude.
+La position GPS n'est utilisée qu'après consentement; sinon c'est le centre de la ville,
+signalé comme tel. La distance Haversine est indicative, pas un calcul d'itinéraire. »*
+
+### 3. Carte Leaflet / OpenStreetMap synchronisée au matching
+
+`public/index.html` charge Leaflet 1.9.4 et fournit le conteneur dans la colonne des
+professionnels; `public/app.js` lit le GeoJSON renvoyé par FastAPI, place le voyageur en
+bleu et les praticiens en marqueurs, puis ajuste la vue avec `fitBounds`. Un popup expose
+nom, spécialité, score, distance et un bouton de sélection lié à la carte praticien
+correspondante. La carte visualise le résultat de `MatchingEngine`, elle ne décide pas
+du classement. Le mode Éco replie la carte jusqu'à une action explicite; urgence et
+blocage GPS la masquent et libèrent la carte. Les tuiles OpenStreetMap et les fichiers
+Leaflet nécessitent une connexion; attribution, politique d'usage et exposition de
+l'adresse IP au service cartographique doivent être pris en compte.
+
+**Réponse orale :** *« La carte ne fait pas le matching : elle rend ses résultats
+explicables géographiquement et permet de sélectionner le même praticien que la liste.
+En mode Éco, les tuiles ne sont chargées qu'après demande d'affichage. »*
+
+### 4. Les cinq composants d'un système d'IA
+
+1. **Modèle** : Mistral (`mistral-small-latest`) est optionnel; le `MockProvider` local
+   est le fallback.
+2. **Prompt et schéma** : instructions d'extraction, `schemas/intake.schema.json`,
+   validation `jsonschema`, puis typage Pydantic.
+3. **Référentiels métier** : villes, langues, spécialités et signaux d'urgence
+   contraignent l'extraction; le LLM n'invente pas les praticiens.
+4. **Orchestrateur et garde-fous** : `IntakeService` supervise le flux; `MatchingEngine`
+   filtre, score et explique; urgence et blocage GPS interrompent le parcours normal.
+5. **Observabilité et évaluation** : événements techniques sans message brut et tests
+   automatisés; une production demanderait aussi métriques, alertes et évaluation
+   linguistique/clinique validée.
+
+**Réponse orale :** *« Le modèle n'est qu'une brique. Le prompt, les schémas, les
+référentiels, l'orchestrateur avec ses garde-fous, puis l'observabilité et l'évaluation
+forment ensemble le système. »*
+
+### 5. Familles de modèles d'IA
+
+- **Modalité :** le LLM traite du texte; la vision traite des images (OpenCV est une
+  bibliothèque de vision, pas en soi un modèle génératif); l'audio sert à reconnaître ou
+  générer la parole. Ce prototype utilise surtout du texte.
+- **Taille :** le nombre de paramètres appris se compte en millions/milliards; la mémoire
+  réelle dépend aussi de l'architecture, de la quantification et du contexte.
+- **Licence :** une API commerciale est un service propriétaire; des poids ouverts
+  peuvent avoir des licences et conditions d'usage spécifiques. « Open-weights » ne veut
+  pas forcément dire sans restriction.
+- **Souveraineté :** elle dépend du lieu de traitement, des transferts, des sous-traitants,
+  du contrat et de la rétention, pas seulement du pays du siège. Mistral est européen;
+  des fournisseurs américains ou chinois existent aussi, mais le siège ne suffit pas à
+  caractériser la protection applicable.
+
+**Réponse orale :** *« Je distingue ce que le modèle traite, sa taille, les droits
+d'utilisation de ses poids ou de son API, et le lieu réel du traitement. Une origine
+européenne est un élément d'analyse, pas une preuve automatique de conformité RGPD. »*
+
+### 6. Que signifie « paramètre » ?
+
+Un **paramètre du modèle** est un poids interne appris pendant l'entraînement; les
+milliards de paramètres ne sont pas réglés un à un par l'application. Un
+**hyperparamètre** est choisi au moment de l'inférence. Par exemple, `temperature = 0`
+réduit la variabilité de la réponse demandée; il ne change pas les poids et ne réentraîne
+pas le modèle.
+
+**Réponse orale :** *« Les paramètres sont ce que le modèle a appris; la température est
+un réglage d'utilisation choisi par le développeur. Ce sont deux sens différents du mot
+paramètre. »*
+
+### 7. Pourquoi préparer Mistral AI Pro plutôt qu'Ollama ?
+
+`backend/app/config.py` lit `MISTRAL_API_KEY`, `MISTRAL_MODEL` et `MISTRAL_BASE_URL`
+(défaut `https://api.mistral.ai/v1`); l'exemple de configuration est
+`backend/.env.example`. `MISTRAL_BASE_URL` permet de changer de point d'accès sans
+modifier le code. La clé doit rester côté serveur, dans un `.env` non versionné ou un
+gestionnaire de secrets, et `INTAKE_PROVIDER=mistral` active l'appel. La charge envoyée
+doit être minimisée : aucun nom, identifiant direct ni coordonnée GPS ne doit être ajouté
+au prompt. Le texte médical libre est néanmoins transmis à Mistral quand le provider
+est utilisé; il faut vérifier le contrat, la région et les conditions de rétention avant
+production.
+
+Ollama est pratique pour prototyper localement; le faire évoluer en production requiert
+une infrastructure GPU/RAM dimensionnée, sécurisée, supervisée et capable de gérer la
+concurrence. Certains modèles quantifiés tournent sur 8 Go de RAM, mais cela ne garantit
+pas qualité multilingue, latence ou débit requis. Ollama n'est pas intrinsèquement
+inadapté à la production : c'est une question de capacité d'exploitation. Mistral Pro
+offre une inférence gérée et simplifie l'exploitation, mais ne rend pas à lui seul
+l'application conforme au RGPD. Le contexte précédent envoyé à Mistral est projeté sur
+une liste blanche qui exclut GPS et source de position; aucun champ identité n'est prévu.
+En revanche, le message libre est transmis tel que saisi et le prototype ne sait pas
+garantir la suppression de noms qui y seraient mentionnés. Le caractère européen du
+fournisseur ne remplace ni l'analyse juridique ni l'accord de traitement.
+
+**Réponse orale :** *« Ollama est excellent pour valider localement et garder les
+données sur la machine, mais nous devrions opérer une infrastructure de production.
+L'API Mistral Pro réduit cette charge opérationnelle et se configure sans changer le
+code; nous devons tout de même contrôler le contrat, la région, les coûts et minimiser
+les données envoyées. »*

@@ -1426,3 +1426,55 @@ body.accessible-contrast :is(
     grid-template-columns: repeat(2, 1fr) !important;
   }
 }
+
+.map-panel {
+  margin: 14px 16px 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.map-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+}
+.map-toolbar p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.map-toggle {
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.map-toggle[hidden] { display: none; }
+.practitioner-map {
+  z-index: 0;
+  width: 100%;
+  height: 310px;
+  background: #E2E8F0;
+}
+.practitioner-map[hidden] { display: none; }
+.eco-mode .map-panel {
+  border-color: #334155;
+  background: #1E293B;
+}
+.eco-mode .map-toggle {
+  border-color: #F26522;
+  background: #1E293B;
+  color: #F8FAFC;
+}
+@media (max-width: 900px) {
+  .map-panel { margin: 12px 0 0; }
+  .practitioner-map { height: 260px; }
+}

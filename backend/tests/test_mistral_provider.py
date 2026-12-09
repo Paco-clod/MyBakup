@@ -24,6 +24,53 @@ def mistral_response(payload: dict) -> httpx.Response:
     )
 
 
+def test_mistral_base_url_can_be_overridden() -> None:
+    payload = {
+        "location": None,
+        "country": None,
+        "language": None,
+        "for_who": None,
+        "age": None,
+        "motive": None,
+        "specialty": None,
+        "delay": None,
+        "emergency": False,
+        "missing_fields": ["location"],
+        "confiance": {},
+    }
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        assert str(request.url) == "https://mistral-pro.example/v1/chat/completions"
+        request_body = json.loads(request.content)
+        previous = json.loads(request_body["messages"][1]["content"])["previous_request"]
+        assert previous["location"] == "Lisbonne"
+        assert "gps_coords" not in previous
+        assert "location_source" not in previous
+        return mistral_response(payload)
+
+    async def run() -> IntakeResult:
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(handler),
+        ) as client:
+            provider = MistralProvider(
+                api_key="test-key",
+                model="mistral-small-latest",
+                timeout_seconds=1,
+                client=client,
+                base_url="https://mistral-pro.example/v1/",
+            )
+            return await provider.extract(
+                "I need a doctor",
+                IntakeResult(
+                    location="Lisbonne",
+                    gps_coords={"lat": 38.72, "lon": -9.14},
+                    location_source="gps",
+                ),
+            )
+
+    assert asyncio.run(run()).emergency is False
+
+
 def test_mistral_extracts_franglais_with_typo() -> None:
     payload = {
         "location": "Lisbonne",
