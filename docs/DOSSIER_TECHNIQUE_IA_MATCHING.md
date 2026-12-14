@@ -3,7 +3,7 @@
 ## 1. Objet du projet
 
 MyBakup aide un voyageur à formuler une demande de soin à l'étranger puis présente
-des praticiens fictifs adaptés. Le système ne pose aucun diagnostic, ne réserve aucun
+des praticiens adaptés. Le système ne pose aucun diagnostic, ne réserve aucun
 rendez-vous réel et ne remplace jamais un avis médical.
 
 ## 5.2 Comment nous avons fabriqué l'AI Intake
